@@ -1,0 +1,64 @@
+import { Link } from '@tanstack/react-router'
+import { Menu } from 'lucide-react'
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { Wordmark } from './logo'
+import { cn } from '@/lib/utils'
+
+const nav = [
+  { to: '/members', label: 'Members' },
+  { to: '/discover', label: 'Discover' },
+] as const
+
+export function SiteHeader({ transparent }: { transparent?: boolean }) {
+  return (
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b',
+        transparent ? 'border-transparent' : 'border-border bg-background/70 backdrop-blur-md',
+      )}
+    >
+      <div className="mx-auto flex h-14 max-w-content items-center justify-between px-4 sm:px-6">
+        <Link to="/" className="rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="ETH home">
+          <Wordmark />
+        </Link>
+        <nav className="hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
+          {nav.map((n) => (
+            <Link
+              key={n.to}
+              to={n.to}
+              className="rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"
+              activeProps={{ className: 'text-foreground' }}
+            >
+              {n.label}
+            </Link>
+          ))}
+          <span className="mx-2 h-4 w-px bg-border" />
+          <Link to="/login" className="rounded-md border border-border bg-white/[0.04] px-3 py-1.5 text-foreground transition-colors hover:bg-white/[0.08]">
+            Sign in
+          </Link>
+        </nav>
+        <Sheet>
+          <SheetTrigger className="rounded-md p-2 text-text-2 hover:text-foreground sm:hidden" aria-label="Open menu">
+            <Menu className="size-5" />
+          </SheetTrigger>
+          <SheetContent side="right" className="w-64 border-border bg-eth-bg-2">
+            <SheetTitle className="px-4 pt-4 text-sm">
+              <Wordmark />
+            </SheetTitle>
+            <SheetDescription className="sr-only">Site navigation</SheetDescription>
+            <nav className="flex flex-col gap-1 p-4 text-sm" aria-label="Mobile">
+              {nav.map((n) => (
+                <Link key={n.to} to={n.to} className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
+                  {n.label}
+                </Link>
+              ))}
+              <Link to="/login" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
+                Sign in
+              </Link>
+            </nav>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </header>
+  )
+}

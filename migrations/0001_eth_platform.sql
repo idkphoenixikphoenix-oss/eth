@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS social_links (
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL,
-  title TEXT NOT FIRST NULL,
+  title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   thumbnail_key TEXT,
   url TEXT,

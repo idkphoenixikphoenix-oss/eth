@@ -1,6 +1,6 @@
 {
   "name": "eth",
-  "main": "src/worker-admin.js",
+  "main": "src/worker-profile.js",
   "compatibility_date": "2026-11-29",
   "assets": { "directory": "dist/client", "binding": "ASSETS" },
   "d1_databases": [{ "binding": "DB", "database_name": "eth", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }],

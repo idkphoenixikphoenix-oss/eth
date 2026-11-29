@@ -1,94 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowUpRight, Award, Film, Ticket, UserRound } from 'lucide-react'
-import { Avatar } from '@/components/eth/avatar'
-import { MEMBERS } from '@/lib/fixtures'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Award, Eye, ShieldCheck, Ticket, Users, UserRound } from 'lucide-react'
+import { api } from '@/lib/api'
 
-export const Route = createFileRoute('/owner/')({
-  component: Dashboard,
-})
-
-function Dashboard() {
-  const published = MEMBERS.filter((m) => m.visibility === 'public' || m.visibility === 'unlisted')
-  const stats = [
-    { label: 'Members', value: MEMBERS.length },
-    { label: 'Active', value: MEMBERS.filter((m) => m.account === 'active').length },
-    { label: 'Suspended', value: MEMBERS.filter((m) => m.account === 'suspended').length },
-    { label: 'Published', value: published.length },
-    { label: 'Profile views', value: MEMBERS.reduce((n, m) => n + m.stats.views, 0) },
-    { label: 'Likes', value: MEMBERS.reduce((n, m) => n + m.stats.likes, 0) },
-    { label: 'Projects', value: MEMBERS.reduce((n, m) => n + m.projects.length, 0) },
-    { label: 'Invitations', value: 0 },
-  ]
-  const recent = [...MEMBERS].sort((a, b) => b.joined.localeCompare(a.joined)).slice(0, 5)
-  const top = [...MEMBERS].sort((a, b) => b.stats.views - a.stats.views).slice(0, 5)
-  const maxViews = top[0]?.stats.views ?? 1
-
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
-        <p className="mt-0.5 text-sm text-text-2">Everything on ETH at a glance.</p>
-      </div>
-
-      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border sm:grid-cols-4">
-        {stats.map((s, i) => (
-          <div key={s.label} className={`bg-eth-bg-2 p-4 ${i % 4 !== 3 ? 'sm:border-r' : ''} ${i % 2 === 0 ? 'border-r sm:border-r' : ''} ${i < 4 ? 'border-b' : ''} border-border`}>
-            <dt className="text-[11px] text-text-3">{s.label}</dt>
-            <dd className="mt-1 font-mono text-xl tabular-nums text-foreground">{s.value.toLocaleString('en')}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="flex flex-wrap gap-2">
-        {[
-          { label: 'Generate invite', icon: Ticket },
-          { label: 'Create badge', icon: Award },
-          { label: 'Edit entrance', icon: Film },
-        ].map((a) => (
-          <span key={a.label} className="inline-flex h-8 cursor-not-allowed items-center gap-2 rounded-md border border-border px-3 text-xs text-text-3" title="Available in a coming release">
-            <a.icon className="size-3.5" aria-hidden="true" /> {a.label}
-          </span>
-        ))}
-        <Link to="/owner/profiles" className="inline-flex h-8 items-center gap-2 rounded-md bg-foreground px-3 text-xs font-medium text-background">
-          <UserRound className="size-3.5" aria-hidden="true" /> Open profile editor
-        </Link>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-eth-bg-2">
-          <h2 className="border-b border-border px-4 py-3 text-xs font-medium text-text-2">Recent registrations</h2>
-          <ul className="divide-y divide-white/[0.05]">
-            {recent.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-2.5">
-                <Avatar name={m.displayName} accent={m.accent} size="sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{m.displayName}</p>
-                  <p className="font-mono text-[11px] text-text-3">@{m.username}</p>
-                </div>
-                <span className="text-[11px] text-text-3">{new Date(m.joined).toLocaleDateString('en', { timeZone: 'UTC', month: 'short', day: 'numeric' })}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-xl border border-border bg-eth-bg-2">
-          <h2 className="border-b border-border px-4 py-3 text-xs font-medium text-text-2">Most viewed profiles</h2>
-          <ul className="space-y-3 px-4 py-4">
-            {top.map((m) => (
-              <li key={m.id}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <Link to="/$username" params={{ username: m.username }} className="inline-flex items-center gap-1 text-foreground hover:underline">
-                    @{m.username} <ArrowUpRight className="size-3 text-text-3" aria-hidden="true" />
-                  </Link>
-                  <span className="font-mono tabular-nums text-text-2">{m.stats.views.toLocaleString('en')}</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-                  <div className="h-full rounded-full bg-eth" style={{ width: `${(m.stats.views / maxViews) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </div>
-  )
-}
+type Overview = { users:number; published:number; drafts:number; activeSessions:number; invitations:number; pendingInvitations:number; badges:number; profileViews:number; recent:Array<{id:string;email:string;username:string;display_name:string;role:string;created_at:string}> }
+export const Route=createFileRoute('/owner/')({component:Dashboard})
+function Dashboard(){const[data,setData]=useState<Overview|null>(null);const[error,setError]=useState('');useEffect(()=>{api<Overview>('/api/admin/overview').then(setData).catch(e=>setError(e instanceof Error?e.message:'Could not load dashboard.'))},[])
+ const tiles=[['Registered users',data?.users,Users],['Published profiles',data?.published,Eye],['Draft profiles',data?.drafts,UserRound],['Active sessions',data?.activeSessions,ShieldCheck],['Invitations',data?.invitations,Ticket],['Badges',data?.badges,Award],['Profile views',data?.profileViews,ArrowUpRight]] as const
+ return <div className="space-y-7"><header><p className="text-[11px] uppercase tracking-[.18em] text-text-3">Platform administration</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Owner dashboard</h1><p className="mt-1 text-sm text-text-2">Live counts queried from D1.</p></header>
+ {error&&<p role="alert" className="rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error} Ensure you are signed in with an authorized owner account.</p>}
+ {!data&&!error&&<p role="status" className="text-sm text-text-2">Loading administrative data…</p>}
+ <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border sm:grid-cols-3 lg:grid-cols-4">{tiles.map(([label,value,Icon])=><div key={label} className="border-b border-r border-border bg-eth-bg-2 p-4"><dt className="flex items-center gap-2 text-xs text-text-3"><Icon className="size-3.5"/>{label}</dt><dd className="mt-2 font-mono text-2xl tabular-nums">{value===undefined?'—':value.toLocaleString('en')}</dd></div>)}</dl>
+ <section><h2 className="text-sm font-medium">Manage ETH</h2><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{[['Members','/owner/members','Search accounts and manage access'],['Profiles','/owner/profiles','Create and edit member profiles'],['Badges','/owner/badges','Design and assign badges'],['Invitations','/owner/invitations','Issue registration codes']].map(([label,to,desc])=><Link key={to} to={to} className="group rounded-lg border border-border bg-eth-bg-2 p-4 hover:border-white/20"><span className="text-sm font-medium">{label}</span><p className="mt-1 text-xs text-text-3">{desc}</p><ArrowUpRight className="mt-3 size-4 text-text-3 group-hover:text-foreground"/></Link>)}</div></section>
+ <section className="rounded-xl border border-border bg-eth-bg-2"><h2 className="border-b border-border px-4 py-3 text-sm font-medium">Recent registrations</h2>{data?.recent.length?<ul className="divide-y divide-white/5">{data.recent.map(user=><li key={user.id} className="flex flex-wrap items-center gap-2 px-4 py-3"><div className="min-w-0 flex-1"><p className="truncate text-sm">{user.display_name} <span className="font-mono text-text-3">@{user.username}</span></p><p className="text-xs text-text-3">{user.email}</p></div><span className="rounded border border-border px-2 py-1 text-xs capitalize">{user.role}</span><time className="text-xs text-text-3">{new Date(user.created_at).toLocaleDateString('en',{timeZone:'UTC'})}</time></li>)}</ul>:<p className="p-4 text-sm text-text-3">{data?'No accounts yet.':' '}</p>}</section>
+ <p className="text-xs text-text-3">{data?`${data.pendingInvitations} invitations are currently usable.`:''}</p></div>}

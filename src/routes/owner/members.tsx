@@ -1,89 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { Avatar } from '@/components/eth/avatar'
-import { MEMBERS, type Member } from '@/lib/fixtures'
-import { StatePill } from '@/components/eth/state-pill'
-import { cn } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import { Search, Shield, ShieldOff, KeyRound, UserRound, RefreshCw } from 'lucide-react'
+import { api, jsonBody } from '@/lib/api'
 
-export const Route = createFileRoute('/owner/members')({
-  component: OwnerMembers,
-})
-
-const states = ['all', 'active', 'suspended', 'disabled'] as const
-
-function OwnerMembers() {
-  const [q, setQ] = useState('')
-  const [state, setState] = useState<(typeof states)[number]>('all')
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return MEMBERS.filter((m: Member) => (state === 'all' || m.account === state) && (!s || `${m.username} ${m.displayName} ${m.email}`.toLowerCase().includes(s)))
-  }, [q, state])
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Members</h1>
-        <p className="mt-0.5 text-sm text-text-2">Accounts, profile state and invitation source.</p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="relative w-full max-w-xs">
-          <span className="sr-only">Search members</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-3" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search username, name or email" className="h-9 w-full rounded-lg border border-border bg-eth-bg-2 pr-3 pl-9 text-sm outline-none placeholder:text-text-3 focus:border-white/20" />
-        </label>
-        <div className="flex rounded-lg border border-border p-0.5 text-xs" role="group" aria-label="Account state">
-          {states.map((s) => (
-            <button key={s} type="button" aria-pressed={state === s} onClick={() => setState(s)} className={cn('rounded-md px-2.5 py-1 capitalize transition-colors', state === s ? 'bg-white/[0.08] text-foreground' : 'text-text-3 hover:text-text-2')}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-border bg-eth-bg-2">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-border text-[11px] text-text-3">
-            <tr>
-              <th className="px-4 py-2.5 font-normal">Member</th>
-              <th className="px-4 py-2.5 font-normal">Email</th>
-              <th className="px-4 py-2.5 font-normal">Joined</th>
-              <th className="px-4 py-2.5 font-normal">Account</th>
-              <th className="px-4 py-2.5 font-normal">Profile</th>
-              <th className="px-4 py-2.5 font-normal">Badges</th>
-              <th className="px-4 py-2.5 font-normal"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/[0.05]">
-            {rows.map((m) => (
-              <tr key={m.id} className="transition-colors hover:bg-white/[0.02]">
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={m.displayName} accent={m.accent} size="sm" />
-                    <div>
-                      <p className="text-sm">{m.displayName}</p>
-                      <p className="font-mono text-[11px] text-text-3">@{m.username}</p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 font-mono text-xs text-text-2">{m.email}</td>
-                <td className="px-4 py-2.5 text-xs text-text-2">{new Date(m.joined).toLocaleDateString('en', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                <td className="px-4 py-2.5"><StatePill value={m.account} /></td>
-                <td className="px-4 py-2.5"><StatePill value={m.visibility} /></td>
-                <td className="px-4 py-2.5 font-mono text-xs text-text-2">{m.badges.length}</td>
-                <td className="px-4 py-2.5 text-right">
-                  <Link to="/owner/profiles/$id" params={{ id: m.id }} className="rounded-md border border-border px-2.5 py-1 text-xs text-text-2 hover:border-white/15 hover:text-foreground">
-                    Edit
-                  </Link>
-                </td>
-              </tr>
-            ))}
-            {!rows.length && (
-              <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-text-3">No members match.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
+type User={id:string;email:string;username:string;display_name:string;role:string;account_status:string;created_at:string;profile_visibility:string|null}
+export const Route=createFileRoute('/owner/members')({component:Members})
+function Members(){const[query,setQuery]=useState('');const[users,setUsers]=useState<User[]>([]);const[error,setError]=useState('');const[loading,setLoading]=useState(true);const[temporary,setTemporary]=useState('');const[busy,setBusy]=useState('')
+ async function load(q=query){setLoading(true);try{const result=await api<{accounts:User[]}>(`/api/admin/accounts?q=${encodeURIComponent(q)}`);setUsers(result.accounts);setError('')}catch(e){setError(e instanceof Error?e.message:'Could not load users.')}finally{setLoading(false)}}
+ useEffect(()=>{const timer=window.setTimeout(()=>{void load(query)},250);return()=>window.clearTimeout(timer)},[query])
+ async function action(user:User,kind:'suspend'|'restore'|'password-reset'|'revoke-sessions'|'role',role?:string){setBusy(user.id+kind);setError('');setTemporary('');try{const result=await api<{temporaryPassword?:string}>(`/api/admin/accounts/${encodeURIComponent(user.id)}/${kind}`,{method:kind==='role'?'POST':'POST',body:jsonBody(kind==='role'?{role}: {})});if(result.temporaryPassword)setTemporary(`${user.email}: ${result.temporaryPassword}`);await load()}catch(e){setError(e instanceof Error?e.message:'Action failed.')}finally{setBusy('')}}
+ return <div className="space-y-5"><header><h1 className="text-2xl font-semibold">Members</h1><p className="mt-1 text-sm text-text-2">Manage account status, roles, passwords and sessions.</p></header>
+ <label className="relative block max-w-lg"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-3"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search email, username or account ID" className="h-10 w-full rounded-lg border border-border bg-eth-bg-2 pl-9 pr-3 text-sm"/></label>
+ {error&&<p role="alert" className="rounded border border-red-400/20 p-3 text-sm text-red-200">{error}</p>}{temporary&&<div role="status" className="break-all rounded border border-amber-300/30 bg-amber-300/5 p-3 text-sm"><b>Temporary credential. Copy and deliver securely; it is shown only once.</b><div className="mt-1 font-mono">{temporary}</div><button className="mt-2 underline" onClick={()=>setTemporary('')}>Dismiss</button></div>}
+ <div className="overflow-x-auto rounded-xl border border-border bg-eth-bg-2"><table className="w-full min-w-[850px] text-left text-sm"><thead className="border-b border-border text-xs text-text-3"><tr>{['Member','Email','Role','Status','Profile','Created','Actions'].map(x=><th key={x} className="px-3 py-3 font-normal">{x}</th>)}</tr></thead><tbody className="divide-y divide-white/5">{users.map(user=><tr key={user.id}><td className="px-3 py-3"><div>{user.display_name}</div><div className="font-mono text-xs text-text-3">@{user.username}</div></td><td className="px-3 py-3 text-xs">{user.email}</td><td className="px-3 py-3 capitalize">{user.role}</td><td className="px-3 py-3 capitalize">{user.account_status}</td><td className="px-3 py-3 capitalize text-text-2">{user.profile_visibility||'none'}</td><td className="px-3 py-3 text-xs">{new Date(user.created_at).toLocaleDateString('en',{timeZone:'UTC'})}</td><td className="px-3 py-3"><div className="flex flex-wrap gap-1"><button disabled={!!busy} title="Issue a one-time temporary password" onClick={()=>void action(user,'password-reset')} className="rounded border border-border p-1.5" aria-label={`Reset password for ${user.username}`}><KeyRound className="size-3.5"/></button><button disabled={!!busy} title="Revoke all sessions" onClick={()=>void action(user,'revoke-sessions')} className="rounded border border-border p-1.5" aria-label={`Revoke sessions for ${user.username}`}><RefreshCw className="size-3.5"/></button><button disabled={!!busy} title="Change role to member" onClick={()=>void action(user,'role','member')} className="rounded border border-border p-1.5" aria-label={`Set ${user.username} role to member`}><UserRound className="size-3.5"/></button><button disabled={!!busy} title="Change role to owner (server allowlist applies)" onClick={()=>void action(user,'role','owner')} className="rounded border border-border p-1.5" aria-label={`Set ${user.username} role to owner`}><Shield className="size-3.5"/></button><button disabled={!!busy} title={user.account_status==='active'?'Suspend account':'Restore account'} onClick={()=>void action(user,user.account_status==='active'?'suspend':'restore')} className="rounded border border-border p-1.5" aria-label={`${user.account_status==='active'?'Suspend':'Restore'} ${user.username}`}><ShieldOff className="size-3.5"/></button></div></td></tr>)}{!loading&&!users.length&&<tr><td colSpan={7} className="p-8 text-center text-sm text-text-3">No accounts found.</td></tr>}</tbody></table>{loading&&<p role="status" className="p-4 text-sm text-text-3">Loading accounts…</p>}</div>
+ <p className="text-xs text-text-3">Password reset invalidates existing sessions and requires a password change at next login. Temporary passwords are never stored or retrievable after this response.</p></div>}

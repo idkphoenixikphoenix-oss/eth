@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import {
   Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare,
-  MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home,
+  MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home, Music2,
   type LucideIcon,
 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -13,7 +13,7 @@ export const Route = createFileRoute('/owner')({
   component: OwnerLayout,
 })
 
-type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' }
+type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' }
 const groups: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/owner' }] },
   {
@@ -35,6 +35,7 @@ const groups: { title: string; items: Item[] }[] = [
       { label: 'Effects', icon: Sparkles },
       { label: 'Cursor', icon: MousePointer2 },
       { label: 'Sounds', icon: Volume2 },
+      { label: 'Global music', icon: Music2, to: '/owner/music' },
     ],
   },
   {
@@ -104,9 +105,7 @@ function OwnerLayout() {
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2">
             <Sheet>
-              <SheetTrigger className="rounded-md p-1.5 text-text-2 hover:text-foreground lg:hidden" aria-label="Open owner menu">
-                <Menu className="size-5" />
-              </SheetTrigger>
+              <SheetTrigger className="rounded-md p-1.5 text-text-2 hover:text-foreground lg:hidden" aria-label="Open owner menu"><Menu className="size-5" /></SheetTrigger>
               <SheetContent side="left" className="w-64 border-border bg-eth-bg-2 p-0">
                 <SheetTitle className="px-4 pt-4 text-sm"><Wordmark /></SheetTitle>
                 <SheetDescription className="sr-only">Owner navigation</SheetDescription>
@@ -115,9 +114,7 @@ function OwnerLayout() {
             </Sheet>
             <span className="text-xs text-text-3">ethereums.me</span>
           </div>
-          <span className={cn('inline-flex items-center gap-2 rounded-full border border-[#d9a066]/30 bg-[#d9a066]/10 px-2.5 py-1 text-[11px] text-[#e3b98a]')}>
-            Preview data
-          </span>
+          <span className={cn('inline-flex items-center gap-2 rounded-full border border-[#d9a066]/30 bg-[#d9a066]/10 px-2.5 py-1 text-[11px] text-[#e3b98a]')}>Preview data</span>
         </header>
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><Outlet /></div>
       </div>

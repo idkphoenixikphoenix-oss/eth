@@ -8,8 +8,8 @@ on:
         required: true
         type: choice
         options:
-          - NO
-          - YES
+          - "NO"
+          - "YES"
       d1_database_name:
         description: Existing Cloudflare D1 database name
         required: true

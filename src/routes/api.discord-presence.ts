@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { env } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { db } from '../../db'
 import { discordIdentities } from '../../db/schema'
@@ -9,7 +10,8 @@ export const Route = createFileRoute('/api/discord-presence')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env.ETH_GATEWAY_INGEST_SECRET
+        const runtimeEnv = env as unknown as Record<string, string | undefined>
+        const secret = runtimeEnv.ETH_GATEWAY_INGEST_SECRET ?? process.env.ETH_GATEWAY_INGEST_SECRET
         if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
           return json({ error: 'Forbidden' }, 403)
         }
@@ -34,7 +36,7 @@ export const Route = createFileRoute('/api/discord-presence')({
           body.activities.length > 20
         ) return json({ error: 'Invalid presence payload' }, 400)
 
-        const guildId = process.env.DISCORD_GUILD_ID
+        const guildId = runtimeEnv.DISCORD_GUILD_ID ?? process.env.DISCORD_GUILD_ID
         if (!guildId || body.guildId !== guildId) return json({ error: 'Guild mismatch' }, 403)
 
         const user = normalizeDiscordProfile(body.user as {

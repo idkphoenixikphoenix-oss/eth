@@ -233,7 +233,7 @@ export const Route = createFileRoute('/api/admin')({
             if (typeof body.discordId === 'string' && body.discordId.trim()) {
               user = await getDiscordUser(body.discordId.trim())
             } else if (typeof body.username === 'string' && body.username.trim()) {
-              const guildId = process.env.DISCORD_GUILD_ID
+              const guildId = (env as unknown as Record<string, string | undefined>).DISCORD_GUILD_ID ?? process.env.DISCORD_GUILD_ID
               if (!guildId) return json({ error: 'Guild member search is not configured; use an exact Discord UID' }, 503)
               const response = await discordRequest(
                 `/guilds/${guildId}/members/search?query=${encodeURIComponent(body.username.trim())}&limit=25`,

@@ -6,42 +6,45 @@ export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 function decodeBase64Url(value: string) {
-  return Uint8Array.from(
-    atob(value.replace(/-/g, '+').replace(/_/g, '/')),
-    (character) => character.charCodeAt(0),
-  )
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
+  return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0))
 }
 
 type AccessJwk = JsonWebKey & { kid?: string; alg?: string; use?: string }
 let accessKeys: { expiresAt: number; keys: AccessJwk[] } | null = null
 
 async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string[]) {
-  const teamDomain = env('CF_ACCESS_TEAM_DOMAIN')?.replace(/^https?:\\/\\//, '').replace(/\\/$/, '')
+  const teamDomain = env('CF_ACCESS_TEAM_DOMAIN')?.replace(/^https?:\/\//, '').replace(/\/$/, '')
   const audience = env('CF_ACCESS_AUD')
   if (!teamDomain || !audience) return undefined
 
   const token =
     request.headers.get('cf-access-jwt-assertion') ??
-    request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') ??
-    request.headers.get('cookie')?.match(/(?:^|;\\s*)CF_Authorization=([^;]+)/)?.[1]
+    request.headers.get('cookie')?.match(/(?:^|;\s*)CF_Authorization=([^;]+)/)?.[1]
   if (!token) return null
 
   try {
     const [headerPart, payloadPart, signaturePart, extra] = token.split('.')
     if (!headerPart || !payloadPart || !signaturePart || extra) return null
-    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(headerPart))) as { alg?: string; kid?: string }
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(headerPart))) as {
+      alg?: string
+      kid?: string
+    }
     if (header.alg !== 'RS256' || !header.kid) return null
 
     if (!accessKeys || accessKeys.expiresAt <= Date.now()) {
-      const response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`, { headers: { accept: 'application/json' } })
+      const response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`, {
+        headers: { accept: 'application/json' },
+      })
       if (!response.ok) return null
       const body = await response.json() as { keys?: AccessJwk[] }
       if (!Array.isArray(body.keys)) return null
       accessKeys = { keys: body.keys, expiresAt: Date.now() + 10 * 60 * 1000 }
     }
-    const jwk = accessKeys.keys.find((key) => key.kid === header.kid && key.kty === 'RSA')
-    if (!jwk) return null
 
+    const jwk = accessKeys.keys.find((candidate) => candidate.kid === header.kid && candidate.kty === 'RSA')
+    if (!jwk) return null
     const key = await crypto.subtle.importKey(
       'jwk',
       jwk,
@@ -67,7 +70,8 @@ async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string
     const now = Date.now() / 1000
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
     if (
-      !claims.exp || claims.exp <= now ||
+      !claims.exp ||
+      claims.exp <= now ||
       (claims.nbf !== undefined && claims.nbf > now) ||
       claims.iss !== `https://${teamDomain}` ||
       !audiences.includes(audience) ||
@@ -82,16 +86,22 @@ async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string
 }
 
 export async function verifyOwner(request: Request) {
-  const secret = env('NETLIFY_IDENTITY_JWT_SECRET')
   const ownerEmails = (env('ETH_OWNER_EMAILS') ?? '')
     .split(',')
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean)
+  if (ownerEmails.length === 0) return null
+
+  // When Cloudflare Access is configured, require its signed JWT and never
+  // fall back to the legacy Netlify token if Access verification fails.
+  const accessResult = await verifyCloudflareAccessOwner(request, ownerEmails)
+  if (accessResult !== undefined) return accessResult
+
+  const secret = env('NETLIFY_IDENTITY_JWT_SECRET')
   const token =
     request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ??
     request.headers.get('cookie')?.match(/(?:^|;\s*)nf_jwt=([^;]+)/)?.[1]
-
-  if (!secret || ownerEmails.length === 0 || !token) return null
+  if (!secret || !token) return null
 
   try {
     const [header, payload, signature, extra] = token.split('.')
@@ -120,16 +130,9 @@ export async function verifyOwner(request: Request) {
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload))) as {
       exp?: number
       email?: string
-      sub?: string
-      iss?: string
     }
-    if (
-      !claims.exp ||
-      claims.exp <= Date.now() / 1000 ||
-      !claims.email ||
-      !ownerEmails.includes(claims.email.toLowerCase())
-    ) return null
-
+    if (!claims.exp || claims.exp <= Date.now() / 1000 || !claims.email) return null
+    if (!ownerEmails.includes(claims.email.toLowerCase())) return null
     return claims.email.toLowerCase()
   } catch {
     return null

@@ -13,7 +13,7 @@ import {
   projects,
 } from '../../db/schema'
 import { normalizeDiscordProfile } from '@/lib/discord-identity'
-import { discordRequest, getDiscordUser, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
+import { discordRequest, getDiscordUser, isPrimaryOwnerEmail, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
 import { getAdminProfileById } from '@/lib/server/member-data'
 
 async function audit(actor: string, action: string, profileId: string | null, details: object) {
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/api/admin')({
         const actor = await verifyOwner(request)
         if (!actor) return json({ error: 'Forbidden' }, 403)
         const query = new URL(request.url).searchParams
-        if (query.get('action') === 'me') return json({ email: actor, primaryOwner: (await import('@/lib/server/discord-admin')).isPrimaryOwnerEmail(actor) })
+        if (query.get('action') === 'me') return json({ email: actor, primaryOwner: isPrimaryOwnerEmail(actor) })
         if (query.get('action') === 'overview') {
           const [total, active, suspended, published, views, likes, projectCount, recent] = await Promise.all([
             db.select({ value: count() }).from(profiles),

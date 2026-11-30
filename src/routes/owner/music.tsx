@@ -78,9 +78,9 @@ function OwnerMusicPage() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'migrate-music-to-r2' }),
       })
-      const result = await response.json() as { error?: string; migrated?: number }
+      const result = await response.json() as { error?: string; migrated?: number; hasMore?: boolean }
       if (!response.ok) throw new Error(result.error ?? 'Could not migrate music assets.')
-      setMessage(`Moved ${result.migrated ?? 0} existing audio file(s) to Cloudflare R2.`)
+      setMessage(`Moved ${result.migrated ?? 0} audio file(s) to Cloudflare R2.${result.hasMore ? ' Run again to continue the next batch.' : ' All legacy uploads are migrated.'}`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not migrate music assets.')
     } finally {

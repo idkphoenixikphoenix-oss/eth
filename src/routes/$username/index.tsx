@@ -25,7 +25,11 @@ function ProfilePage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [username])
-  useEffect(() => {\n    window.dispatchEvent(new CustomEvent('eth:profile-music', { detail: member?.music ?? null }))\n    return () => window.dispatchEvent(new CustomEvent('eth:profile-music', { detail: null }))\n  }, [member?.id, member?.music?.enabled, member?.music?.src, member?.music?.volume])\n  if (loading) return <div className='grid min-h-svh place-items-center text-sm text-text-3'>Loading profile…</div>
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('eth:profile-music', { detail: member?.music ?? null }))
+    return () => window.dispatchEvent(new CustomEvent('eth:profile-music', { detail: null }))
+  }, [member?.id, member?.music?.enabled, member?.music?.src, member?.music?.volume])
+  if (loading) return <div className='grid min-h-svh place-items-center text-sm text-text-3'>Loading profile…</div>
   if (!member) return <div className='grid min-h-svh place-items-center text-sm text-text-3'>Profile not found.</div>
   return <div className='relative isolate min-h-svh'><ProfileBackdrop m={member} /><ProfileTopBar m={member} /><main><ProfileView m={member} /></main></div>
 }

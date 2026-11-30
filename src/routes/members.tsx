@@ -12,11 +12,21 @@ export const Route = createFileRoute('/members')({ head: () => ({ meta: [{ title
 const sorts = [{ id: 'recent', label: 'Recently joined' }, { id: 'views', label: 'Most viewed' }, { id: 'likes', label: 'Most liked' }, { id: 'alpha', label: 'A to Z' }] as const
 type Sort = (typeof sorts)[number]['id']
 function MembersPage() {
-  const [members, setMembers] = useState<Member[]>([])\n  const [loading, setLoading] = useState(true)\n  const [q, setQ] = useState('')
+  const [members, setMembers] = useState<Member[]>([])
+  const [loading, setLoading] = useState(true)
+  const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   const [badge, setBadge] = useState<string | null>(null)
   const [sort, setSort] = useState<Sort>('recent')
-  useEffect(() => {\n    let active = true\n    fetch('/api/members', { cache: 'no-store' }).then(async (response) => {\n      if (!response.ok) throw new Error('Could not load members')\n      return await response.json() as { members: Member[] }\n    }).then((data) => { if (active) setMembers(data.members) }).catch(() => { if (active) setMembers([]) }).finally(() => { if (active) setLoading(false) })\n    return () => { active = false }\n  }, [])\n  useEffect(() => { const t = window.setTimeout(() => setDebounced(q.trim().toLowerCase()), 180); return () => window.clearTimeout(t) }, [q])
+  useEffect(() => {
+    let active = true
+    fetch('/api/members', { cache: 'no-store' }).then(async (response) => {
+      if (!response.ok) throw new Error('Could not load members')
+      return await response.json() as { members: Member[] }
+    }).then((data) => { if (active) setMembers(data.members) }).catch(() => { if (active) setMembers([]) }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  useEffect(() => { const t = window.setTimeout(() => setDebounced(q.trim().toLowerCase()), 180); return () => window.clearTimeout(t) }, [q])
   const results = useMemo(() => {
     let list = members
     if (debounced) list = list.filter((m) => [m.username, m.discord?.username ?? '', m.discord?.globalName ?? '', m.displayName, m.bio, ...m.badges.map((b) => getBadge(b)?.name ?? '')].join(' ').toLowerCase().includes(debounced))

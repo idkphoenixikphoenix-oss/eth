@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import {
   Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare,
-  MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home, Music2,
+  MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home, Music2, MessageCircle,
   type LucideIcon,
 } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -19,7 +19,8 @@ const groups: { title: string; items: Item[] }[] = [
   {
     title: 'People',
     items: [
-      { label: 'Members', icon: Users, to: '/owner/members' },\n      { label: 'Discord identities', icon: MessageCircle, to: '/owner/discord' },
+      { label: 'Members', icon: Users, to: '/owner/members' },
+      { label: 'Discord identities', icon: MessageCircle, to: '/owner/discord' },
       { label: 'Profiles', icon: UserRound, to: '/owner/profiles' },
       { label: 'Invitations', icon: Ticket },
       { label: 'Badges', icon: Award },

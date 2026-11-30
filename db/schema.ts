@@ -23,7 +23,7 @@ export const ownerAuditLog = pgTable('owner_audit_log', { id: uuid().primaryKey(
 export const delegatedAdmins = pgTable('delegated_admins', {
   email: text().primaryKey(),
   role: text().notNull().default('admin'),
-  permissions: jsonb().notNull().default(sql`'[]'::jsonb),
+  permissions: jsonb().notNull().default(sql`'[]'::jsonb`),
   grantedBy: text('granted_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })

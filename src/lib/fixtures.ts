@@ -67,6 +67,8 @@ export type Member = {
   email: string
   account: 'active' | 'suspended' | 'disabled'
   invitedBy: string
+  discord?: { id: string; username: string; globalName: string | null; avatarUrl: string; presenceStatus: 'online' | 'idle' | 'dnd' | 'offline' | 'unknown'; activities: { name: string; type: number; details?: string | null; state?: string | null }[] }
+  music?: { enabled: boolean; src: string | null; volume: number }
 }
 
 export type IntroStage = {

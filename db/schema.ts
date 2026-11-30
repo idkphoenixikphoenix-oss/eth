@@ -6,7 +6,7 @@ export const profiles = pgTable('profiles', {
   id: uuid().primaryKey().defaultRandom(), username: text().notNull(), displayName: text('display_name').notNull(), title: text(), bio: text().notNull().default(''),
   status: text(), location: text(), accent: text().notNull().default('#758DEB'), layout: text().notNull().default('default'), backgroundUrl: text('background_url'),
   category: text(), skills: text().array().notNull().default(sql`'{}'::text[]`), badges: text().array().notNull().default(sql`'{}'::text[]`),
-  featured: boolean().notNull().default(false), visibility: text().notNull().default('draft'), accountState: text('account_state').notNull().default('active'),
+  featured: boolean().notNull().default(false), musicEnabled: boolean('music_enabled').notNull().default(false), musicUrl: text('music_url'), musicVolume: integer('music_volume').notNull().default(25), visibility: text().notNull().default('draft'), accountState: text('account_state').notNull().default('active'),
   joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('profiles_username_lower_idx').on(sql`lower(${t.username})`), index('profiles_listing_idx').on(t.visibility, t.accountState, t.joinedAt)])
 export const socialLinks = pgTable('social_links', { id: uuid().primaryKey().defaultRandom(), profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), platform: text().notNull(), title: text().notNull(), url: text().notNull(), sortOrder: integer('sort_order').notNull().default(0) }, (t) => [index('social_links_profile_idx').on(t.profileId, t.sortOrder)])

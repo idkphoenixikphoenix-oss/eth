@@ -12,6 +12,7 @@ export function SiteFooter() {
         <nav className="flex gap-4" aria-label="Footer">
           <Link to="/members" className="hover:text-text-2">Members</Link>
           <Link to="/discover" className="hover:text-text-2">Discover</Link>
+          <a href="https://discord.gg/reimburse" target="_blank" rel="noreferrer" className="hover:text-text-2">Discord</a>
           <Link to="/terms" className="hover:text-text-2">Terms</Link>
           <Link to="/privacy" className="hover:text-text-2">Privacy</Link>
         </nav>

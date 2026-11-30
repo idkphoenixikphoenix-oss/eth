@@ -1,0 +1,50 @@
+import { and, eq, inArray } from 'drizzle-orm'
+import { db } from '../../../db'
+import { discordIdentities, profiles, projects, socialLinks } from '../../../db/schema'
+import type { Member } from '@/lib/fixtures'
+
+export async function listPublicMembers(): Promise<Member[]> {
+  const rows = await db.select().from(profiles).where(and(eq(profiles.visibility, 'public'), eq(profiles.accountState, 'active')))
+  return hydrate(rows)
+}
+
+export async function getPublicProfile(username: string): Promise<Member | null> {
+  const rows = await db.select().from(profiles).where(eq(profiles.username, username.toLowerCase())).limit(1)
+  const row = rows[0]
+  if (!row || row.accountState !== 'active' || !['public', 'unlisted'].includes(row.visibility)) return null
+  return (await hydrate([row]))[0] ?? null
+}
+
+async function hydrate(rows: typeof profiles.$inferSelect[]): Promise<Member[]> {
+  if (!rows.length) return []
+  const ids = rows.map((row) => row.id)
+  const [links, projectRows, discordRows] = await Promise.all([
+    db.select().from(socialLinks).where(inArray(socialLinks.profileId, ids)),
+    db.select().from(projects).where(inArray(projects.profileId, ids)),
+    db.select().from(discordIdentities).where(inArray(discordIdentities.profileId, ids)),
+  ])
+  return rows.map((row) => {
+    const discord = discordRows.find((item) => item.profileId === row.id)
+    return {
+      id: row.id, username: row.username, displayName: row.displayName, title: row.title ?? undefined,
+      bio: row.bio, status: row.status ?? undefined, location: row.location ?? undefined,
+      accent: row.accent, layout: row.layout as Member['layout'], background: row.backgroundUrl ?? undefined,
+      badges: row.badges ?? [], category: row.category ?? 'Member', joined: row.joinedAt.toISOString(),
+      featured: row.featured, visibility: row.visibility as Member['visibility'],
+      links: links.filter((item) => item.profileId === row.id).sort((a,b) => a.sortOrder-b.sortOrder).map((item) => ({ id:item.id, platform:item.platform, title:item.title, url:item.url })),
+      skills: row.skills ?? [],
+      projects: projectRows.filter((item) => item.profileId === row.id).sort((a,b) => a.sortOrder-b.sortOrder).map((item) => ({
+        id:item.id, slug:item.slug, title:item.title, summary:item.summary, category:item.category,
+        status:item.status as Member['projects'][number]['status'], technologies:item.technologies ?? [],
+        image:item.imageUrl ?? '', url:item.url ?? undefined, repo:item.repo ?? undefined, featured:item.featured,
+      })),
+      stats: { views:0, likes:0, dislikes:0 }, email:'',
+      account: row.accountState === 'suspended' || row.accountState === 'disabled' ? row.accountState : 'active', invitedBy:'',
+      ...(discord ? { discord: { id:discord.discordId, username:discord.username, globalName:discord.globalName,
+        avatarUrl:discord.avatarUrl ?? '', presenceStatus:discord.presenceStatus as NonNullable<Member['discord']>['presenceStatus'],
+        activities:Array.isArray(discord.activities) ? discord.activities as NonNullable<Member['discord']>['activities'] : [],
+      } } : {}),
+      music: { enabled:row.musicEnabled, src:row.musicUrl, volume:row.musicVolume / 100 },
+    } satisfies Member
+  })
+}

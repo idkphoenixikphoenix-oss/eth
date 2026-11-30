@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm'
+import { db } from '../../../db'
+import { delegatedAdmins } from '../../../db/schema'
 import { isDiscordId, normalizeDiscordProfile } from '@/lib/discord-identity'
 
 const env = (key: string) => process.env[key]
@@ -75,8 +78,7 @@ async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string
       (claims.nbf !== undefined && claims.nbf > now) ||
       claims.iss !== `https://${teamDomain}` ||
       !audiences.includes(audience) ||
-      !claims.email ||
-      !ownerEmails.includes(claims.email.toLowerCase())
+      !claims.email
     ) return null
 
     return claims.email.toLowerCase()
@@ -95,7 +97,7 @@ export async function verifyOwner(request: Request) {
   // When Cloudflare Access is configured, require its signed JWT and never
   // fall back to the legacy Netlify token if Access verification fails.
   const accessResult = await verifyCloudflareAccessOwner(request, ownerEmails)
-  if (accessResult !== undefined) return accessResult
+  if (accessResult !== undefined) return accessResult && await hasOwnerPanelAccess(accessResult, ownerEmails) ? accessResult : null
 
   const secret = env('NETLIFY_IDENTITY_JWT_SECRET')
   const token =
@@ -132,10 +134,25 @@ export async function verifyOwner(request: Request) {
       email?: string
     }
     if (!claims.exp || claims.exp <= Date.now() / 1000 || !claims.email) return null
-    if (!ownerEmails.includes(claims.email.toLowerCase())) return null
-    return claims.email.toLowerCase()
+    const email = claims.email.toLowerCase()
+    return await hasOwnerPanelAccess(email, ownerEmails) ? email : null
   } catch {
     return null
+  }
+}
+
+
+export function isPrimaryOwnerEmail(email: string) {
+  return (env('ETH_OWNER_EMAILS') ?? '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase())
+}
+
+async function hasOwnerPanelAccess(email: string, ownerEmails: string[]) {
+  if (ownerEmails.includes(email.toLowerCase())) return true
+  try {
+    const [admin] = await db.select({ email: delegatedAdmins.email }).from(delegatedAdmins).where(eq(delegatedAdmins.email, email.toLowerCase())).limit(1)
+    return Boolean(admin)
+  } catch {
+    return false
   }
 }
 

@@ -89,7 +89,12 @@ def main() -> None:
     copied: dict[str, int] = {}
     with psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=20) as source:
         with source.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('public.delegated_admins') IS NOT NULL AS present")
+            has_delegated_admins = bool(cursor.fetchone()["present"])
             for table, columns, json_columns, bool_columns in TABLES:
+                if table == "delegated_admins" and not has_delegated_admins:
+                    copied[table] = 0
+                    continue
                 cursor.execute(f'SELECT {", ".join(chr(34)+name+chr(34) for name in columns)} FROM "{table}"')
                 rows = cursor.fetchall()
                 copied[table] = len(rows)
@@ -127,11 +132,17 @@ def main() -> None:
             for start in range(0, len(statements), 100):
                 run_d1("\n".join(statements[start:start + 100]))
 
-    print("Source rows copied (INSERT OR IGNORE; source remains untouched):")
+    verification = "\\n".join(
+        f'SELECT "{table}" AS table_name, COUNT(*) AS row_count FROM "{table}";'
+        for table in [name for name, *_ in TABLES] + ["global_music_assets"]
+    )
+    print("\\nD1 destination row counts:")
+    run_d1(verification)
+    print("\\nSource rows copied (INSERT OR IGNORE; source remains untouched):")
     for table, count in copied.items():
         print(f"  {table}: {count}")
     print("R2 audio objects uploaded:", len(assets))
-    print("Next: compare D1 table counts with these source counts before switching the app adapter.")
+    print("Compare destination counts above with source counts before switching the app adapter.")
 
 if __name__ == "__main__":
     main()

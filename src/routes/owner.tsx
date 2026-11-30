@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import {
   Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare, ShieldCheck,
@@ -60,14 +61,14 @@ const groups: { title: string; items: Item[] }[] = [
   },
 ]
 
-function Nav() {
+function Nav({ primaryOwner }: { primaryOwner: boolean }) {
   return (
     <nav className="space-y-5 text-[13px]" aria-label="Owner">
       {groups.map((g) => (
         <div key={g.title}>
           <p className="mb-1 px-2 text-[10px] font-medium uppercase tracking-[0.16em] text-text-3">{g.title}</p>
           <ul>
-            {g.items.map((i) => (
+            {g.items.filter((item) => item.to !== '/owner/admins' || primaryOwner).map((i) => (
               <li key={i.label}>
                 {i.to ? (
                   <Link
@@ -94,14 +95,23 @@ function Nav() {
 }
 
 function OwnerLayout() {
+  const [primaryOwner, setPrimaryOwner] = useState(false)
+  useEffect(() => {
+    let active = true
+    fetch('/api/admin?action=me', { cache: 'no-store' })
+      .then((response) => response.json() as Promise<{ primaryOwner?: boolean }>)
+      .then((data) => { if (active) setPrimaryOwner(data.primaryOwner === true) })
+      .catch(() => { if (active) setPrimaryOwner(false) })
+    return () => { active = false }
+  }, [])
   return (
     <div className="flex min-h-svh bg-background">
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-border bg-eth-bg-2 lg:flex">
         <div className="flex h-14 items-center justify-between px-4">
           <Link to="/" className="text-sm"><Wordmark /></Link>
-          <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-text-3">Owner</span>
+          <span className="rounded border border-border px-1.5 py-0.5 text-[10px] text-text-3">Control</span>
         </div>
-        <div className="flex-1 overflow-y-auto px-2 py-3"><Nav /></div>
+        <div className="flex-1 overflow-y-auto px-2 py-3"><Nav primaryOwner={primaryOwner} /></div>
       </aside>
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
@@ -111,7 +121,7 @@ function OwnerLayout() {
               <SheetContent side="left" className="w-64 border-border bg-eth-bg-2 p-0">
                 <SheetTitle className="px-4 pt-4 text-sm"><Wordmark /></SheetTitle>
                 <SheetDescription className="sr-only">Owner navigation</SheetDescription>
-                <div className="overflow-y-auto px-2 py-3"><Nav /></div>
+                <div className="overflow-y-auto px-2 py-3"><Nav primaryOwner={primaryOwner} /></div>
               </SheetContent>
             </Sheet>
             <span className="text-xs text-text-3">ethereums.me</span>

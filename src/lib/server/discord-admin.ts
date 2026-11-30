@@ -17,7 +17,7 @@ function decodeBase64Url(value: string) {
 type AccessJwk = JsonWebKey & { kid?: string; alg?: string; use?: string }
 let accessKeys: { expiresAt: number; keys: AccessJwk[] } | null = null
 
-async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string[]) {
+async function verifyCloudflareAccessOwner(request: Request) {
   const teamDomain = env('CF_ACCESS_TEAM_DOMAIN')?.replace(/^https?:\/\//, '').replace(/\/$/, '')
   const audience = env('CF_ACCESS_AUD')
   if (!teamDomain || !audience) return undefined
@@ -96,7 +96,7 @@ export async function verifyOwner(request: Request) {
 
   // When Cloudflare Access is configured, require its signed JWT and never
   // fall back to the legacy Netlify token if Access verification fails.
-  const accessResult = await verifyCloudflareAccessOwner(request, ownerEmails)
+  const accessResult = await verifyCloudflareAccessOwner(request)
   if (accessResult !== undefined) return accessResult && await hasOwnerPanelAccess(accessResult, ownerEmails) ? accessResult : null
 
   const secret = env('NETLIFY_IDENTITY_JWT_SECRET')

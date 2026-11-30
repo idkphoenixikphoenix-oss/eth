@@ -1,17 +1,40 @@
-# Discord Gateway service (separate persistent process)
+# ETH Discord Gateway service
 
-This service is deliberately separate from the web runtime: Cloudflare Workers/Netlify request handlers are not permanent Gateway clients. It uses Discord's official Gateway and REST API only; no user tokens or unofficial endpoints.
+This is a separate, always-on Node.js process. Cloudflare Workers request handlers cannot keep a Discord Gateway WebSocket alive between requests. The service uses Discord's official Gateway and bot REST API only; it never uses user tokens or unofficial endpoints.
 
-## Runtime configuration
+## Deploy to Railway
 
-Provide `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `ETH_GATEWAY_INGEST_URL`, and `ETH_GATEWAY_INGEST_SECRET` as service-manager secrets. Enable the **Server Members Intent** and **Presence Intent** in Discord Developer Portal > Bot > Privileged Gateway Intents, and invite the bot to the guild with appropriate permissions. If either privileged intent is unavailable, the service must not claim presence is complete.
+1. Create a Railway project and add a service from this repository.
+2. Set the service root directory to `/services/discord-gateway`. Railway will build the included Dockerfile and apply `railway.json` restart-on-failure settings.
+3. Add these variables as Railway service secrets:
+   - `DISCORD_BOT_TOKEN`
+   - `DISCORD_GUILD_ID`
+   - `ETH_GATEWAY_INGEST_URL` — production URL ending in `/api/discord-presence`
+   - `ETH_GATEWAY_INGEST_SECRET` — the same high-entropy secret configured on the Cloudflare Worker
+4. In Discord Developer Portal → Bot → Privileged Gateway Intents, enable **Server Members Intent** and **Presence Intent**.
+5. Invite the bot to the configured guild. Confirm the bot has joined the exact guild configured in `DISCORD_GUILD_ID`.
+6. Deploy and inspect logs for **Discord Gateway ready; session established**.
 
-`ETH_GATEWAY_INGEST_URL` must be a server-side authenticated endpoint that accepts signed bot presence events and updates the database; it must never be exposed to a browser. Current repository deployment has no such authenticated API/session implementation yet, so the worker intentionally refuses to start without this endpoint. Deployment must wait until that endpoint is implemented and reviewed.
+## Runtime behavior
 
-Run under a persistent process manager (systemd, container orchestrator, or equivalent) using Node.js 22+:
+- Node.js 22+ with the built-in WebSocket client.
+- Requests GUILDS, GUILD_MEMBERS, and GUILD_PRESENCES Gateway intents.
+- Sends initial guild presence snapshots and subsequent PRESENCE_UPDATE events.
+- Resumes Gateway sessions when Discord allows it; otherwise identifies a new session.
+- Reconnects with bounded exponential backoff and retries transient presence-ingest failures.
+- Bounds activity counts and text lengths before sending data to ETH.
+- Gracefully closes on SIGINT/SIGTERM.
+
+## Local run
 
 ```sh
-node services/discord-gateway/bot.mjs
+DISCORD_BOT_TOKEN=... \
+DISCORD_GUILD_ID=... \
+ETH_GATEWAY_INGEST_URL=https://ethereums.me/api/discord-presence \
+ETH_GATEWAY_INGEST_SECRET=... \
+node bot.mjs
 ```
 
-The bot handles Gateway heartbeats, reconnects and session resume, guild presence events, and sends authenticated updates to the configured endpoint. Payloads contain only supported presence/activity fields.
+## Verification
+
+The service logs Gateway readiness and reports failed presence deliveries. After deployment, link a test Discord account in the ETH owner Discord panel and verify its status and activity update on the profile/member record. A successful container build is not proof of live presence: the bot must be running with the privileged intents enabled, and the Cloudflare endpoint must accept the matching secret.

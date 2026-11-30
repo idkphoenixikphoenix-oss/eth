@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import {
-  Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare,
+  Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare, ShieldCheck,
   MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home, Music2, MessageCircle,
   type LucideIcon,
 } from 'lucide-react'
@@ -13,7 +13,7 @@ export const Route = createFileRoute('/owner')({
   component: OwnerLayout,
 })
 
-type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' | '/owner/discord' }
+type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' | '/owner/discord' | '/owner/admins' }
 const groups: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/owner' }] },
   {
@@ -54,6 +54,7 @@ const groups: { title: string; items: Item[] }[] = [
       { label: 'Analytics', icon: ChartColumn },
       { label: 'Integrations', icon: Plug },
       { label: 'Audit log', icon: ScrollText },
+      { label: 'Admin access', icon: ShieldCheck, to: '/owner/admins' },
       { label: 'Settings', icon: Settings },
     ],
   },

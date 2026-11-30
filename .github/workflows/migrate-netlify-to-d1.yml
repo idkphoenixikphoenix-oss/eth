@@ -6,10 +6,8 @@ on:
       confirm:
         description: Type YES to copy production records into the configured D1 database and R2 bucket
         required: true
-        type: choice
-        options:
-          - "NO"
-          - "YES"
+        type: string
+        default: "NO"
       d1_database_name:
         description: Existing Cloudflare D1 database name
         required: true

@@ -15,6 +15,8 @@ export const Route = createFileRoute('/api/discord-presence')({
         if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
           return json({ error: 'Forbidden' }, 403)
         }
+        const contentLength = Number(request.headers.get('content-length') ?? 0)
+        if (contentLength > 64 * 1024) return json({ error: 'Presence payload too large' }, 413)
         const body = await request.json() as {
           guildId?: string
           user?: {
@@ -39,6 +41,18 @@ export const Route = createFileRoute('/api/discord-presence')({
         const guildId = runtimeEnv.DISCORD_GUILD_ID ?? process.env.DISCORD_GUILD_ID
         if (!guildId || body.guildId !== guildId) return json({ error: 'Guild mismatch' }, 403)
 
+        const activities = (body.activities as unknown[]).flatMap((item) => {
+          if (!item || typeof item !== 'object') return []
+          const activity = item as Record<string, unknown>
+          if (typeof activity.name !== 'string' || !Number.isInteger(activity.type)) return []
+          return [{
+            name: activity.name.slice(0, 128),
+            type: Math.max(0, Math.min(5, Number(activity.type))),
+            details: typeof activity.details === 'string' ? activity.details.slice(0, 128) : null,
+            state: typeof activity.state === 'string' ? activity.state.slice(0, 128) : null,
+            url: typeof activity.url === 'string' && /^https:\/\//i.test(activity.url) ? activity.url.slice(0, 500) : null,
+          }]
+        })
         const user = normalizeDiscordProfile(body.user as {
           id: string
           username: string
@@ -54,10 +68,10 @@ export const Route = createFileRoute('/api/discord-presence')({
           avatarUrl: user.avatarUrl,
           lastSyncedAt: new Date(),
           presenceStatus: body.status!,
-          activities: body.activities,
+          activities,
           presenceUpdatedAt: new Date(),
-        }).where(eq(discordIdentities.discordId, user.id))
-        return json({ ok: true })
+        }).where(eq(discordIdentities.discordId, user.id)).returning({ profileId: discordIdentities.profileId })
+        return json({ ok: true, linkedProfilesUpdated: 1 })
       },
     },
   },

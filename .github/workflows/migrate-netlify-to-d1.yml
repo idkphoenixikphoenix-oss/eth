@@ -4,12 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Type YES to copy production records into the configured D1 database and R2 bucket
+        description: Type YES to copy production records into Cloudflare D1 and R2
         required: true
-        type: choice
-        options:
-          - NO
-          - YES
+        default: NO
+        type: string
       d1_database_name:
         description: Existing Cloudflare D1 database name
         required: true
@@ -30,7 +28,7 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm == 'YES' }}
+    if: ${{ github.ref == 'refs/heads/integration/eth-production' && inputs.confirm == 'YES' }}
     runs-on: ubuntu-latest
     env:
       NETLIFY_DB_URL: ${{ secrets.NETLIFY_DB_URL }}

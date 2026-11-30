@@ -69,7 +69,7 @@ export async function verifyOwner(request: Request) {
 
 export function originAllowed(request: Request) {
   const origin = request.headers.get('origin')
-  if (!origin) return true
+  if (!origin) return false
   try {
     return new URL(origin).origin === new URL(request.url).origin
   } catch {

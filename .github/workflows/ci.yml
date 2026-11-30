@@ -20,9 +20,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Lint (existing repository baseline)
+      - name: Lint
         run: pnpm lint
-        continue-on-error: true
       - name: Generate route tree and production build
         run: pnpm build
       - name: Typecheck

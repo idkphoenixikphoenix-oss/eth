@@ -281,7 +281,7 @@ export function ProfileView({ m }: { m: Member }) {
         if (target && (!previous || !target.contains(previous))) playSound('hover')
       }}
       onPointerMove={(event) => {
-        if (customization.cursorTrail && event.pointerType === 'mouse') setPointer({ x: event.clientX, y: event.clientY, visible: true })
+        if ((customization.cursorTrail || customization.cursor === 'glow') && event.pointerType === 'mouse') setPointer({ x: event.clientX, y: event.clientY, visible: true })
       }}
       onPointerLeave={() => setPointer((current) => ({ ...current, visible: false }))}
     >

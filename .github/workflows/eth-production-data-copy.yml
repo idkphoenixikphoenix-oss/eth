@@ -1,8 +1,6 @@
 name: Migrate Netlify PostgreSQL to Cloudflare D1 and R2
 
-on:
-  workflow_dispatch:
-
+"on": [workflow_dispatch]
 permissions:
   contents: read
 

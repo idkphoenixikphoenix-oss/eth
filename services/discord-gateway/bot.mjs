@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, setTimeout, fetch, URL, WebSocket, setInterval, console, clearInterval */
 /** Minimal official Discord Gateway client for a long-running Node service.
  * It refuses insecure/incomplete configuration and never runs in Workers. */
 const gatewayBase = 'wss://gateway.discord.gg/?v=10&encoding=json'
@@ -7,7 +8,6 @@ const guildId = process.env.DISCORD_GUILD_ID
 const ingestUrl = process.env.ETH_GATEWAY_INGEST_URL
 const ingestSecret = process.env.ETH_GATEWAY_INGEST_SECRET
 if (!token || !guildId || !ingestUrl || !ingestSecret) throw new Error('Missing required Discord gateway service environment variables')
-const intents = (1 << 0) | (1 << 1) | (1 << 8) | (1 << 9) | (1 << 12) // GUILDS, GUILD_MEMBERS, GUILD_PRESENCES, GUILD_MESSAGES? includes GUILD_MESSAGE_REACTIONS; avoid unneeded? presence/member only
 const requiredIntents = (1 << 0) | (1 << 1) | (1 << 8) // GUILDS, GUILD_MEMBERS, GUILD_PRESENCES
 let sessionId = null
 let sequence = null

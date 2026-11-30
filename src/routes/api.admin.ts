@@ -8,7 +8,7 @@ import {
   ownerAuditLog,
   profiles,
 } from '../../db/schema'
-import { isDiscordId, normalizeDiscordProfile } from '@/lib/discord-identity'
+import { normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
 
 async function audit(actor: string, action: string, profileId: string | null, details: object) {

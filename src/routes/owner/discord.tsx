@@ -41,7 +41,19 @@ function DiscordManagement() {
     }
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let active = true
+    fetch('/api/admin?action=members', { cache: 'no-store' })
+      .then(async (response) => {
+        const body = await response.json() as { members?: MemberRow[]; error?: string }
+        if (!response.ok) throw new Error(body.error ?? 'Could not load ETH members.')
+        return body.members ?? []
+      })
+      .then((rows) => { if (active) setMembers(rows) })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load ETH members.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
 
   async function mutate(member: MemberRow, action: 'link' | 'resync' | 'unlink') {
     setBusy(member.id)

@@ -12,11 +12,10 @@ export function GlobalAudioController({ config, profileMusic }: { config: SiteMu
   useEffect(() => {
     const element = audio.current
     if (!element) return
-    if (!resolved.src) { element.pause(); setPlaying(false); setBlocked(false); return }
+    if (!resolved.src) { element.pause(); return }
     if (element.src !== new URL(resolved.src, window.location.href).href) element.src = resolved.src
     element.volume = resolved.volume
     if (config.autoplay) void element.play().then(() => { setBlocked(false); setPlaying(true) }).catch(() => { setBlocked(true); setPlaying(false) })
-    else if (!playing) setBlocked(true)
   }, [resolved.src, resolved.volume, config.autoplay])
   if (!resolved.src) return null
   return <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-white/10 bg-[#111318]/90 px-3 py-2 text-xs text-text-2 shadow-xl backdrop-blur-xl" aria-live="polite">

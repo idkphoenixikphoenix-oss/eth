@@ -59,9 +59,22 @@ async function connect() {
       return
     }
     if (packet.op === 11) { heartbeatAck = true; return }
-    if (packet.op === 7 || packet.op === 9) { socket.close(4000, 'gateway reconnect'); return }
+    if (packet.op === 1) { socket.send(JSON.stringify({ op: 1, d: sequence })); return }
+    if (packet.op === 7) { socket.close(4000, 'gateway reconnect'); return }
+    if (packet.op === 9) {
+      if (packet.d === false) { sessionId = null; sequence = null }
+      reconnectDelay = 1000 + Math.floor(Math.random() * 4000)
+      socket.close(4000, 'invalid gateway session')
+      return
+    }
     if (packet.t === 'READY') { sessionId = packet.d.session_id; reconnectDelay = 1000; console.info('Discord Gateway ready') }
     if (packet.t === 'RESUMED') { reconnectDelay = 1000; console.info('Discord Gateway session resumed') }
+    if (packet.t === 'GUILD_CREATE' && packet.d.id === guildId) {
+      for (const presence of packet.d.presences ?? []) {
+        try { await ingest({ ...presence, guild_id: guildId }) }
+        catch (error) { console.error('Initial presence delivery failed:', error) }
+      }
+    }
     if (packet.t === 'PRESENCE_UPDATE' && packet.d.guild_id === guildId) {
       try { await ingest(packet.d) } catch (error) { console.error('Presence event delivery failed:', error) }
     }

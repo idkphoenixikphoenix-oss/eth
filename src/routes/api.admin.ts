@@ -11,6 +11,7 @@ import {
   profileViews,
   profiles,
   projects,
+  socialLinks,
 } from '../../db/schema'
 import { normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, isPrimaryOwnerEmail, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'

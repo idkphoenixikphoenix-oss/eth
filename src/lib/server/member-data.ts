@@ -8,7 +8,7 @@ import {
   projects,
   socialLinks,
 } from '../../../db/schema'
-import type { Member } from '@/lib/fixtures'
+import { DEFAULT_PROFILE_CUSTOMIZATION, type Member, type ProfileCustomization } from '@/lib/fixtures'
 
 export async function listPublicMembers(): Promise<Member[]> {
   const rows = await db
@@ -126,6 +126,7 @@ async function hydrate(rows: typeof profiles.$inferSelect[]): Promise<Member[]> 
             },
           }
         : {}),
+      customization: { ...DEFAULT_PROFILE_CUSTOMIZATION, ...((row.customization && typeof row.customization === 'object' ? row.customization : {}) as Partial<ProfileCustomization>) },
       music: {
         enabled: row.musicEnabled,
         src: row.musicUrl,

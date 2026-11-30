@@ -172,6 +172,18 @@ export const Route = createFileRoute('/api/admin')({
             const badges = Array.isArray(profile.badges) ? profile.badges.slice(0, 30).map(String).filter((value) => value.length <= 40) : []
             const projectRows = Array.isArray(profile.projects) ? profile.projects.slice(0, 50) : []
             const music = profile.music as Record<string, unknown> | undefined
+            const rawCustomization = profile.customization && typeof profile.customization === 'object'
+              ? profile.customization as Record<string, unknown>
+              : {}
+            const customization = {
+              clickSound: ['off', 'soft', 'click', 'pop', 'retro'].includes(String(rawCustomization.clickSound)) ? String(rawCustomization.clickSound) : 'off',
+              soundVolume: Math.max(0, Math.min(1, Number(rawCustomization.soundVolume ?? 0.35))),
+              hoverSound: rawCustomization.hoverSound === true,
+              cursor: ['default', 'crosshair', 'glow'].includes(String(rawCustomization.cursor)) ? String(rawCustomization.cursor) : 'default',
+              cursorTrail: rawCustomization.cursorTrail === true,
+              effect: ['none', 'glow', 'scanlines', 'grain'].includes(String(rawCustomization.effect)) ? String(rawCustomization.effect) : 'none',
+              entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance)) ? String(rawCustomization.entrance) : 'fade',
+            }
 
             await db.transaction(async (tx) => {
               await tx.update(profiles).set({
@@ -188,6 +200,7 @@ export const Route = createFileRoute('/api/admin')({
                 skills,
                 badges,
                 featured: profile.featured === true,
+                customization,
                 visibility,
                 accountState,
                 musicEnabled: music?.enabled === true,

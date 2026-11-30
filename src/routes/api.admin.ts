@@ -107,6 +107,9 @@ export const Route = createFileRoute('/api/admin')({
             const bucket = (env as unknown as { MUSIC_BUCKET?: {
               put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
             } }).MUSIC_BUCKET
+            if (bucket) {
+              await bucket.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
+            }
             await db.insert(globalMusicAssets).values({
               id,
               fileName: file.name.slice(0, 180),
@@ -114,9 +117,6 @@ export const Route = createFileRoute('/api/admin')({
               objectKey: bucket ? objectKey : null,
               data: bucket ? null : Buffer.from(await file.arrayBuffer()),
             })
-            if (bucket) {
-              await bucket.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
-            }
             await db.insert(globalMusicSettings)
               .values({ id: 1, assetKey: id, assetUrl: `/api/music/${id}`, enabled: true, updatedBy: actor })
               .onConflictDoUpdate({

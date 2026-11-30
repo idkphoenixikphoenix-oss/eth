@@ -44,6 +44,26 @@ export type ProfileLayout = 'default' | 'minimal' | 'portfolio'
 
 export type Visibility = 'public' | 'unlisted' | 'hidden' | 'disabled' | 'draft'
 
+export type ProfileCustomization = {
+  clickSound: 'off' | 'soft' | 'click' | 'pop' | 'retro'
+  soundVolume: number
+  hoverSound: boolean
+  cursor: 'default' | 'crosshair' | 'glow'
+  cursorTrail: boolean
+  effect: 'none' | 'glow' | 'scanlines' | 'grain'
+  entrance: 'none' | 'fade' | 'rise' | 'glitch'
+}
+
+export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
+  clickSound: 'off',
+  soundVolume: 0.35,
+  hoverSound: false,
+  cursor: 'default',
+  cursorTrail: false,
+  effect: 'none',
+  entrance: 'fade',
+}
+
 export type Member = {
   id: string
   username: string
@@ -69,6 +89,7 @@ export type Member = {
   invitedBy: string
   discord?: { id: string; username: string; globalName: string | null; avatarUrl: string; presenceStatus: 'online' | 'idle' | 'dnd' | 'offline' | 'unknown'; activities: { name: string; type: number; details?: string | null; state?: string | null }[] }
   music?: { enabled: boolean; src: string | null; volume: number }
+  customization?: ProfileCustomization
 }
 
 export type IntroStage = {

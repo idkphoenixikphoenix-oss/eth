@@ -1,9 +1,10 @@
+import { env as workerEnv } from 'cloudflare:workers'
 import { eq } from 'drizzle-orm'
 import { db } from '../../../db'
 import { delegatedAdmins } from '../../../db/schema'
 import { isDiscordId, normalizeDiscordProfile } from '@/lib/discord-identity'
 
-const env = (key: string) => process.env[key]
+const env = (key: string) => (workerEnv as unknown as Record<string, string | undefined>)[key] ?? process.env[key]
 
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } })

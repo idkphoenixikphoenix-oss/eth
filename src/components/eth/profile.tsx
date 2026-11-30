@@ -286,7 +286,7 @@ export function ProfileView({ m }: { m: Member }) {
       onPointerLeave={() => setPointer((current) => ({ ...current, visible: false }))}
     >
       {layout}
-      {customization.cursorTrail && pointer.visible && (
+      {(customization.cursorTrail || customization.cursor === 'glow') && pointer.visible && (
         <div className="profile-cursor-trail" aria-hidden="true" style={{ left: pointer.x, top: pointer.y }}>
           <span /><span /><i />
         </div>

@@ -13,13 +13,13 @@ export const Route = createFileRoute('/owner')({
   component: OwnerLayout,
 })
 
-type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' }
+type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' | '/owner/discord' }
 const groups: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/owner' }] },
   {
     title: 'People',
     items: [
-      { label: 'Members', icon: Users, to: '/owner/members' },
+      { label: 'Members', icon: Users, to: '/owner/members' },\n      { label: 'Discord identities', icon: MessageCircle, to: '/owner/discord' },
       { label: 'Profiles', icon: UserRound, to: '/owner/profiles' },
       { label: 'Invitations', icon: Ticket },
       { label: 'Badges', icon: Award },

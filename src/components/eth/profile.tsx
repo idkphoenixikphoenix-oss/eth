@@ -86,7 +86,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
   const center = align === 'center'
   return (
     <div className={cn('flex flex-col', center ? 'items-center text-center' : 'items-start text-left')}>
-      <Avatar name={m.displayName} accent={m.accent} size="xl" ring />
+      <Avatar name={m.displayName} accent={m.accent} url={m.discord?.avatarUrl} size="xl" ring />
       <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">{m.displayName}</h1>
       <p className="mt-0.5 font-mono text-xs text-text-3">@{m.username}</p>
       {m.title && <p className="mt-3 text-sm text-text-2">{m.title}</p>}

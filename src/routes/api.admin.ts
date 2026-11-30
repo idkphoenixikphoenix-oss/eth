@@ -205,6 +205,27 @@ export const Route = createFileRoute('/api/admin')({
             return json({ ok: true })
           }
 
+          if (body.action === 'migrate-music-to-r2') {
+            const bucket = (env as unknown as { MUSIC_BUCKET?: {
+              put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
+            } }).MUSIC_BUCKET
+            if (!bucket) return json({ error: 'Cloudflare R2 binding MUSIC_BUCKET is not configured.' }, 503)
+            const legacyAssets = await db.select().from(globalMusicAssets)
+            let migrated = 0
+            for (const asset of legacyAssets) {
+              if (asset.objectKey && !asset.data) continue
+              if (!asset.data) continue
+              const objectKey = `music/${asset.id}`
+              await bucket.put(objectKey, new Blob([new Uint8Array(asset.data)]).stream(), {
+                httpMetadata: { contentType: asset.contentType },
+              })
+              await db.update(globalMusicAssets).set({ objectKey, data: null }).where(eq(globalMusicAssets.id, asset.id))
+              migrated += 1
+            }
+            await audit(actor, 'global_music.migrate_to_r2', null, { migrated })
+            return json({ ok: true, migrated })
+          }
+
           if (body.action === 'music-settings') {
             const enabled = body.enabled === true
             const autoplay = body.autoplay === true

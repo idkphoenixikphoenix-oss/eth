@@ -60,7 +60,7 @@ export const Route = createFileRoute('/api/discord-presence')({
           discriminator?: string
           avatar?: string | null
         })
-        await db.update(discordIdentities).set({
+        const updated = await db.update(discordIdentities).set({
           username: user.username,
           globalName: user.globalName,
           discriminator: user.discriminator,
@@ -71,7 +71,7 @@ export const Route = createFileRoute('/api/discord-presence')({
           activities,
           presenceUpdatedAt: new Date(),
         }).where(eq(discordIdentities.discordId, user.id)).returning({ profileId: discordIdentities.profileId })
-        return json({ ok: true, linkedProfilesUpdated: 1 })
+        return json({ ok: true, linkedProfilesUpdated: updated.length })
       },
     },
   },

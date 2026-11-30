@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { env } from 'cloudflare:workers'
-import { count, desc, eq } from 'drizzle-orm'
+import { count, desc, eq, isNotNull } from 'drizzle-orm'
 import { db } from '../../db'
 import {
   discordIdentities,
@@ -303,10 +303,9 @@ export const Route = createFileRoute('/api/admin')({
               put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
             } }).MUSIC_BUCKET
             if (!bucket) return json({ error: 'Cloudflare R2 binding MUSIC_BUCKET is not configured.' }, 503)
-            const legacyAssets = await db.select().from(globalMusicAssets)
+            const legacyAssets = await db.select().from(globalMusicAssets).where(isNotNull(globalMusicAssets.data)).limit(25)
             let migrated = 0
             for (const asset of legacyAssets) {
-              if (asset.objectKey && !asset.data) continue
               if (!asset.data) continue
               const objectKey = `music/${asset.id}`
               await bucket.put(objectKey, new Blob([new Uint8Array(asset.data)]).stream(), {
@@ -316,7 +315,7 @@ export const Route = createFileRoute('/api/admin')({
               migrated += 1
             }
             await audit(actor, 'global_music.migrate_to_r2', null, { migrated })
-            return json({ ok: true, migrated })
+            return json({ ok: true, migrated, hasMore: legacyAssets.length === 25 })
           }
 
           if (body.action === 'music-settings') {

@@ -19,7 +19,7 @@ from psycopg.rows import dict_row
 
 DATABASE = os.environ["D1_DATABASE_NAME"]
 BUCKET = os.environ["R2_BUCKET_NAME"]
-DATABASE_URL = os.environ["NETLIFY_DATABASE_URL"]
+DATABASE_URL = os.environ["NETLIFY_DB_URL"]
 ROOT = Path(__file__).resolve().parents[1]
 
 TABLES: list[tuple[str, list[str], set[str], set[str]]] = [

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpRight, Monitor, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { ProfileBackdrop, ProfileView } from '@/components/eth/profile'
-import { BADGES, type Member, type ProfileLayout, type Visibility } from '@/lib/fixtures'
+import { BADGES, DEFAULT_PROFILE_CUSTOMIZATION, type Member, type ProfileCustomization, type ProfileLayout, type Visibility } from '@/lib/fixtures'
 import { cdn } from '@/lib/img'
 import { cn } from '@/lib/utils'
 
@@ -11,7 +11,7 @@ export const Route = createFileRoute('/owner/profiles/$id')({
   component: Editor,
 })
 
-const tabs = ['General', 'Identity', 'Appearance', 'Content', 'Music'] as const
+const tabs = ['General', 'Identity', 'Appearance', 'Content', 'Music', 'Sounds', 'Cursor', 'Effects', 'Entrance'] as const
 const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: 'default', label: 'Default', hint: 'Centered identity' },
   { id: 'portfolio', label: 'Portfolio', hint: 'Work up front' },
@@ -48,6 +48,7 @@ function Editor() {
 
   const dirty = Boolean(member && draft && JSON.stringify(draft) !== JSON.stringify(member))
   const set = <K extends keyof Member>(key: K, value: Member[K]) => setDraft((current) => current ? ({ ...current, [key]: value }) : current)
+  const updateCustomization = (patch: Partial<ProfileCustomization>) => set('customization', { ...DEFAULT_PROFILE_CUSTOMIZATION, ...draft?.customization, ...patch })
 
   async function save() {
     if (!draft) return
@@ -125,6 +126,27 @@ function Editor() {
               <TextField label="Audio URL" value={draft.music?.src ?? ''} onChange={(value) => set('music', { enabled: draft.music?.enabled ?? false, src: value || null, volume: draft.music?.volume ?? 0.25 })} />
               <label className="block text-xs text-text-2">Volume <span className="ml-2 font-mono text-text-3">{Math.round((draft.music?.volume ?? 0.25) * 100)}%</span><input type="range" min="0" max="100" value={Math.round((draft.music?.volume ?? 0.25) * 100)} onChange={(event) => set('music', { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: Number(event.target.value) / 100 })} className="mt-3 block w-full accent-[#758DEB]" /></label>
             </>}
+            {tab === 'Sounds' && <CustomizationSection title="Interface sounds" description="Small synthesized sounds on profile links and buttons. Audio starts only after a visitor interacts with the page.">
+              <label className="block text-xs text-text-2">Click sound
+                <select value={draft.customization?.clickSound ?? 'off'} onChange={(event) => updateCustomization({ clickSound: event.target.value as ProfileCustomization['clickSound'] })} className="mt-1.5 h-9 w-full rounded-lg border border-border bg-black px-3 text-sm text-white">
+                  <option value="off">Off</option><option value="soft">Soft tap</option><option value="click">Clean click</option><option value="pop">Pop</option><option value="retro">Retro</option>
+                </select>
+              </label>
+              <label className="block text-xs text-text-2">Sound volume <span className="ml-2 font-mono text-text-3">{Math.round((draft.customization?.soundVolume ?? 0.35) * 100)}%</span><input type="range" min="0" max="100" value={Math.round((draft.customization?.soundVolume ?? 0.35) * 100)} onChange={(event) => updateCustomization({ soundVolume: Number(event.target.value) / 100 })} className="mt-3 block w-full accent-white" /></label>
+              <ToggleRow label="Hover sounds" checked={draft.customization?.hoverSound ?? false} onChange={(checked) => updateCustomization({ hoverSound: checked })} />
+              <button type="button" onClick={() => previewClickSound(draft.customization?.clickSound ?? 'soft', draft.customization?.soundVolume ?? 0.35)} className="h-8 rounded-md border border-border px-3 text-xs text-white hover:bg-white/5">Preview sound</button>
+            </CustomizationSection>}
+            {tab === 'Cursor' && <CustomizationSection title="Cursor" description="Keep the pointer clean or add a subtle custom treatment.">
+              <ChoiceGroup label="Cursor style" value={draft.customization?.cursor ?? 'default'} options={[['default','Default'],['crosshair','Crosshair'],['glow','Glow']]} onChange={(value) => updateCustomization({ cursor: value as ProfileCustomization['cursor'] })} />
+              <ToggleRow label="Cursor trail" checked={draft.customization?.cursorTrail ?? false} onChange={(checked) => updateCustomization({ cursorTrail: checked })} />
+            </CustomizationSection>}
+            {tab === 'Effects' && <CustomizationSection title="Visual treatment" description="One restrained layer at a time. Effects stay behind content and never block interaction.">
+              <ChoiceGroup label="Profile effect" value={draft.customization?.effect ?? 'none'} options={[['none','None'],['glow','Soft glow'],['scanlines','Scanlines'],['grain','Film grain']]} onChange={(value) => updateCustomization({ effect: value as ProfileCustomization['effect'] })} />
+            </CustomizationSection>}
+            {tab === 'Entrance' && <CustomizationSection title="Entrance animation" description="Choose how the profile content appears when a visitor opens the page.">
+              <ChoiceGroup label="Animation" value={draft.customization?.entrance ?? 'fade'} options={[['none','None'],['fade','Fade'],['rise','Rise'],['glitch','Glitch']]} onChange={(value) => updateCustomization({ entrance: value as ProfileCustomization['entrance'] })} />
+            </CustomizationSection>}
+
           </div>
         </div>
 
@@ -142,4 +164,30 @@ function TextField({ label, value, onChange }: { label: string; value: string; o
 }
 function Choice({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" aria-pressed={active} onClick={onClick} className={cn('h-7 rounded-full border px-2.5 text-xs capitalize transition-colors', active ? 'border-white/20 bg-white/[0.08] text-foreground' : 'border-border text-text-2 hover:text-foreground')}>{children}</button>
+}
+
+function CustomizationSection({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <section className="space-y-4"><div><h2 className="text-sm font-medium text-white">{title}</h2><p className="mt-1 text-xs leading-relaxed text-text-3">{description}</p></div>{children}</section>
+}
+function ToggleRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return <label className="flex items-center justify-between gap-3 text-xs text-text-2">{label}<input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="accent-white" /></label>
+}
+function ChoiceGroup({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
+  return <fieldset><legend className="mb-2 text-xs text-text-2">{label}</legend><div className="flex flex-wrap gap-1.5">{options.map(([id, name]) => <Choice key={id} active={value === id} onClick={() => onChange(id)}>{name}</Choice>)}</div></fieldset>
+}
+function previewClickSound(preset: ProfileCustomization['clickSound'], volume: number) {
+  if (typeof window === 'undefined' || !window.AudioContext || preset === 'off') return
+  const context = new window.AudioContext()
+  const oscillator = context.createOscillator()
+  const gain = context.createGain()
+  const now = context.currentTime
+  oscillator.type = preset === 'retro' ? 'square' : preset === 'pop' ? 'sine' : 'triangle'
+  oscillator.frequency.setValueAtTime(preset === 'pop' ? 390 : preset === 'retro' ? 520 : preset === 'soft' ? 620 : 820, now)
+  if (preset === 'pop') oscillator.frequency.exponentialRampToValueAtTime(170, now + 0.075)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(0.055 * volume, now + 0.008)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1)
+  oscillator.connect(gain); gain.connect(context.destination)
+  oscillator.start(now); oscillator.stop(now + 0.12)
+  oscillator.onended = () => { void context.close() }
 }

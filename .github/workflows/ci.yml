@@ -33,3 +33,5 @@ jobs:
         run: pnpm test
       - name: Production build
         run: pnpm build
+      - name: Cloudflare deployment dry run
+        run: pnpm exec wrangler deploy --dry-run

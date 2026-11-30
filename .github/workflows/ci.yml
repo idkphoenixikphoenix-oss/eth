@@ -27,6 +27,16 @@ jobs:
         run: pnpm lint
       - name: Validate migration utility syntax
         run: python3 -m py_compile scripts/migrate-netlify-to-d1.py
+      - name: Validate D1 migration SQL
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          connection = sqlite3.connect(":memory:")
+          connection.executescript(Path("migrations/0001_eth_d1.sql").read_text())
+          tables = connection.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
+          print(f"Validated D1 schema: {len(tables)} tables")
+          PY
       - name: Generate route tree and production build
         run: pnpm build
       - name: Typecheck

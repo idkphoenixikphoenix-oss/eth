@@ -1,12 +1,12 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Shuffle } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 import { SiteFooter } from '@/components/eth/site-footer'
 import { Avatar } from '@/components/eth/avatar'
 import { BadgeRow } from '@/components/eth/badges'
 import { MemberRow } from '@/components/eth/member-row'
-import { COLLECTIONS, listedMembers, type Member } from '@/lib/fixtures'
+import { COLLECTIONS, type Member } from '@/lib/fixtures'
 import { cdn } from '@/lib/img'
 import { cn } from '@/lib/utils'
 
@@ -24,9 +24,22 @@ const tabs = [
 type Tab = (typeof tabs)[number]['id']
 
 function Discover() {
-  const members = listedMembers()
+  const [members, setMembers] = useState<Member[]>([])
+  const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('trending')
+  useEffect(() => {
+    let active = true
+    fetch('/api/members', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not load members')
+        return await response.json() as { members: Member[] }
+      })
+      .then((data) => { if (active) setMembers(data.members) })
+      .catch(() => { if (active) setMembers([]) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
   const [profileIndex, setProfileIndex] = useState(0)
   const spotlight = members.find((m) => m.featured) ?? members[0]
   const project = members.flatMap((m) => m.projects.filter((p) => p.featured).map((p) => ({ p, m })))[0]
@@ -97,7 +110,7 @@ function Discover() {
               ))}
             </div>
             <div className="mt-2 divide-y divide-white/[0.05]">
-              {list.map((m) => <MemberRow key={m.id} m={m} />)}
+              {loading ? <p className="py-8 text-sm text-text-3">Loading members…</p> : list.map((m) => <MemberRow key={m.id} m={m} />)}
             </div>
           </section>
 

@@ -153,7 +153,11 @@ export const Route = createFileRoute('/api/admin')({
             const rawVolume = Number((profile.music as Record<string, unknown> | undefined)?.volume ?? 0.25)
             const volume = Math.round(rawVolume <= 1 ? rawVolume * 100 : rawVolume)
             const usernameLength = Array.from(username).length
-            if (!usernameLength || usernameLength > 32 || /[\/\\?#\s\u0000-\u001f\u007f]/u.test(username)) return json({ error: 'Username must be 1–32 characters and cannot contain spaces, slashes, or URL control characters.' }, 400)
+            const hasInvalidUsernameCharacter = Array.from(username).some((character) => {
+              const codePoint = character.codePointAt(0) ?? 0
+              return codePoint === 47 || codePoint === 92 || codePoint === 63 || codePoint === 35 || codePoint <= 31 || codePoint === 127 || /\\s/u.test(character)
+            })
+            if (!usernameLength || usernameLength > 32 || hasInvalidUsernameCharacter) return json({ error: 'Username must be 1–32 characters and cannot contain spaces, slashes, or URL control characters.' }, 400)
             if (!displayName || displayName.length > 80 || bio.length > 280) return json({ error: 'Name or bio is outside the allowed length.' }, 400)
             const [usernameOwner] = await db.select({ id: profiles.id }).from(profiles).where(and(sql`lower(${profiles.username}) = ${username.toLowerCase()}`, ne(profiles.id, profileId))).limit(1)
             if (usernameOwner) return json({ error: 'That username is already in use (usernames are case-insensitive).' }, 409)

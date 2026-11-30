@@ -69,6 +69,25 @@ function OwnerMusicPage() {
     }
   }
 
+  async function migrateAssetsToR2() {
+    setSaving(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/admin', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'migrate-music-to-r2' }),
+      })
+      const result = await response.json() as { error?: string; migrated?: number }
+      if (!response.ok) throw new Error(result.error ?? 'Could not migrate music assets.')
+      setMessage(`Moved ${result.migrated ?? 0} existing audio file(s) to Cloudflare R2.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not migrate music assets.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const update = (patch: Partial<SiteMusic>) => setSettings((current) => ({ ...current, ...patch }))
 
   return (
@@ -90,6 +109,7 @@ function OwnerMusicPage() {
             <span className="mt-1 block text-[11px] text-text-3">MP3, OGG, WAV, MP4, AAC or WebM. Maximum 15 MB.</span>
           </label>
           <button type="button" disabled={!file || saving} onClick={() => void uploadTrack()} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs hover:bg-white/[0.05] disabled:opacity-50"><Upload className="size-3.5" /> Upload</button>
+          <button type="button" disabled={saving} onClick={() => void migrateAssetsToR2()} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-xs hover:bg-white/[0.05] disabled:opacity-50">Migrate existing tracks to R2</button>
         </div>
       </section>
 

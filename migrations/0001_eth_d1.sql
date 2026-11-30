@@ -1,7 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS profiles (
-  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6))),
+  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))),
   username TEXT NOT NULL,
   display_name TEXT NOT NULL,
   title TEXT,
@@ -27,7 +27,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS profiles_username_lower_idx ON profiles(lower(
 CREATE INDEX IF NOT EXISTS profiles_listing_idx ON profiles(visibility, account_state, joined_at);
 
 CREATE TABLE IF NOT EXISTS social_links (
-  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6))),
+  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))),
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   platform TEXT NOT NULL,
   title TEXT NOT NULL,
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS social_links (
 CREATE INDEX IF NOT EXISTS social_links_profile_idx ON social_links(profile_id, sort_order);
 
 CREATE TABLE IF NOT EXISTS projects (
-  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6))),
+  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))),
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   slug TEXT NOT NULL,
   title TEXT NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS projects (
 CREATE INDEX IF NOT EXISTS projects_featured_idx ON projects(featured);
 
 CREATE TABLE IF NOT EXISTS collections (
-  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6))),
+  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))),
   name TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0,
@@ -71,14 +71,14 @@ CREATE TABLE IF NOT EXISTS profile_views (
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   visitor_hash TEXT NOT NULL,
   visit_date TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch('subsec') * 1000),
   PRIMARY KEY(profile_id, visitor_hash, visit_date)
 );
 CREATE TABLE IF NOT EXISTS profile_reactions (
   profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   member_id TEXT NOT NULL,
   kind TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch('subsec') * 1000),
   PRIMARY KEY(profile_id, member_id)
 );
 CREATE TABLE IF NOT EXISTS discord_identities (
@@ -110,19 +110,19 @@ CREATE TABLE IF NOT EXISTS global_music_settings (
   updated_by TEXT
 );
 CREATE TABLE IF NOT EXISTS global_music_assets (
-  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6))),
+  id TEXT PRIMARY KEY NOT NULL,
   file_name TEXT NOT NULL,
   content_type TEXT NOT NULL,
   object_key TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL DEFAULT (unixepoch('subsec') * 1000)
 );
 CREATE TABLE IF NOT EXISTS owner_audit_log (
-  id TEXT PRIMARY KEY NOT NULL,
+  id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)),2) || '-' || substr('89ab',abs(random()) % 4 + 1,1) || substr(hex(randomblob(2)),2) || '-' || hex(randomblob(6)))),
   actor TEXT NOT NULL,
   action TEXT NOT NULL,
   target_profile_id TEXT REFERENCES profiles(id) ON DELETE SET NULL,
   details TEXT NOT NULL DEFAULT '{}',
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL DEFAULT (unixepoch('subsec') * 1000)
 );
 CREATE INDEX IF NOT EXISTS owner_audit_log_created_idx ON owner_audit_log(created_at);
 CREATE TABLE IF NOT EXISTS delegated_admins (
@@ -130,5 +130,5 @@ CREATE TABLE IF NOT EXISTS delegated_admins (
   role TEXT NOT NULL DEFAULT 'admin',
   permissions TEXT NOT NULL DEFAULT '["dashboard","members","profiles","discord","music"]',
   granted_by TEXT NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL DEFAULT (unixepoch('subsec') * 1000)
 );

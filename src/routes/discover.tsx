@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ArrowUpRight, Shuffle } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 import { SiteFooter } from '@/components/eth/site-footer'
@@ -30,13 +30,16 @@ function Discover() {
   const spotlight = members.find((m) => m.featured) ?? members[0]
   const project = members.flatMap((m) => m.projects.filter((p) => p.featured).map((p) => ({ p, m })))[0]
 
-  const list = useMemo(() => {
-    const l = [...members]
-    if (tab === 'trending') return l.sort((a, b) => b.stats.views + b.stats.likes * 4 - (a.stats.views + a.stats.likes * 4))
-    if (tab === 'recent') return l.sort((a, b) => b.joined.localeCompare(a.joined))
-    if (tab === 'liked') return l.sort((a, b) => b.stats.likes - a.stats.likes)
-    return l.filter((m) => m.projects.length > 0)
-  }, [tab, members])
+  const list = [...members]
+  if (tab === 'trending') {
+    list.sort((a, b) => b.stats.views + b.stats.likes * 4 - (a.stats.views + a.stats.likes * 4))
+  } else if (tab === 'recent') {
+    list.sort((a, b) => b.joined.localeCompare(a.joined))
+  } else if (tab === 'liked') {
+    list.sort((a, b) => b.stats.likes - a.stats.likes)
+  } else {
+    list.splice(0, list.length, ...list.filter((member) => member.projects.length > 0))
+  }
 
   const random = () => {
     const pick = members[Math.floor(Math.random() * members.length)]

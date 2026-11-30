@@ -1,0 +1,43 @@
+name: Bootstrap Cloudflare toolchain
+on:
+  push:
+    branches:
+      - feature/discord-identity-global-music
+    paths:
+      - .github/workflows/bootstrap-cloudflare.yml
+permissions:
+  contents: write
+jobs:
+  install-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install Cloudflare toolchain and remove Netlify adapter
+        run: |
+          pnpm add -D @cloudflare/vite-plugin@1.70.2 wrangler@4.169.1
+          pnpm remove -D @netlify/vite-plugin-tanstack-start
+      - name: Commit generated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json pnpm-lock.yaml
+          git commit -m "build: add Cloudflare Workers toolchain"
+          git push origin "${GITHUB_REF_NAME}"
+      - name: Lint
+        run: pnpm lint
+      - name: Build
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Tests
+        run: pnpm test

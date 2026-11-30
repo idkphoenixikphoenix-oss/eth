@@ -132,8 +132,8 @@ def main() -> None:
             for start in range(0, len(statements), 100):
                 run_d1("\n".join(statements[start:start + 100]))
 
-    verification = "\\n".join(
-        f'SELECT "{table}" AS table_name, COUNT(*) AS row_count FROM "{table}";'
+    verification = "\n".join(
+        f"SELECT '{table}' AS table_name, COUNT(*) AS row_count FROM \"{table}\";"
         for table in [name for name, *_ in TABLES] + ["global_music_assets"]
     )
     print("\\nD1 destination row counts:")

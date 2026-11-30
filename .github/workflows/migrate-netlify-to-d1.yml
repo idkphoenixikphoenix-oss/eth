@@ -2,22 +2,6 @@ name: Migrate Netlify PostgreSQL to Cloudflare D1 and R2
 
 on:
   workflow_dispatch:
-    inputs:
-      confirm:
-        description: Type YES to copy production records into the configured D1 database and R2 bucket
-        required: true
-        type: string
-        default: "NO"
-      d1_database_name:
-        description: Existing Cloudflare D1 database name
-        required: true
-        default: eth-production
-        type: string
-      r2_bucket_name:
-        description: Existing Cloudflare R2 bucket name
-        required: true
-        default: eth-media
-        type: string
 
 permissions:
   contents: read
@@ -28,14 +12,14 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ inputs.confirm == 'YES' }}
+    if: github.ref == 'refs/heads/integration/eth-production'
     runs-on: ubuntu-latest
     env:
       NETLIFY_DB_URL: ${{ secrets.NETLIFY_DB_URL }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      D1_DATABASE_NAME: ${{ inputs.d1_database_name }}
-      R2_BUCKET_NAME: ${{ inputs.r2_bucket_name }}
+      D1_DATABASE_NAME: eth-production
+      R2_BUCKET_NAME: eth-media
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, setTimeout, fetch, URL, WebSocket, setInterval, console, clearInterval */
+/* global process, setTimeout, fetch, WebSocket, setInterval, console, clearInterval, AbortSignal */
 const gatewayBase = 'wss://gateway.discord.gg/?v=10&encoding=json'
 const token = process.env.DISCORD_BOT_TOKEN
 const guildId = process.env.DISCORD_GUILD_ID

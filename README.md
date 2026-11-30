@@ -7,9 +7,10 @@ ETH is an invite-only member and profile platform built with TanStack Start, Rea
 - Public Members, Discover, and public profile pages read live profile, project, social-link, Discord-cache, view, and reaction records from the database.
 - The owner dashboard and owner Members list read live database records.
 - Owner Discord identity management and global music controls are implemented behind server-side owner verification.
+- Primary owners can grant/revoke delegated admin-panel access by email at `/owner/admins`; delegated admins cannot manage the admin allowlist.
 - Cloudflare Access JWT verification is supported for owner routes and APIs.
 - Profile music takes priority over global music through the site-wide audio controller.
-- The Discord Gateway service is implemented as a separate persistent Node.js process.
+- The Discord Gateway service has a Node 22 Dockerfile and Railway deployment configuration; live presence still requires deploying it with secrets and privileged intents.
 
 ## Remaining production work
 

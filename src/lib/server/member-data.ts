@@ -18,6 +18,12 @@ export async function listPublicMembers(): Promise<Member[]> {
   return hydrate(rows)
 }
 
+
+export async function getAdminProfileById(id: string): Promise<Member | null> {
+  const rows = await db.select().from(profiles).where(eq(profiles.id, id)).limit(1)
+  return (await hydrate(rows))[0] ?? null
+}
+
 export async function getPublicProfile(username: string): Promise<Member | null> {
   const rows = await db
     .select()

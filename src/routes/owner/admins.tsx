@@ -27,7 +27,19 @@ function AdminAccess() {
       setLoading(false)
     }
   }
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    let active = true
+    fetch('/api/admins', { cache: 'no-store' })
+      .then(async (response) => {
+        const body = await response.json() as { admins?: Admin[]; error?: string }
+        if (!response.ok) throw new Error(body.error ?? 'Could not load delegated admins.')
+        return body.admins ?? []
+      })
+      .then((rows) => { if (active) setAdmins(rows) })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load delegated admins.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
 
   async function changeAccess(action: 'grant' | 'revoke', target: string) {
     setBusy(true); setError(''); setNotice('')

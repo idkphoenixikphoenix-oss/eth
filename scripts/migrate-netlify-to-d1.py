@@ -75,7 +75,7 @@ def upload_r2(asset_id: str, content_type: str, raw: bytes) -> str:
         path = handle.name
     try:
         subprocess.run(
-            ["pnpm", "exec", "wrangler", "r2", "object", "put", f"{BUCKET}/{key}", f"--file={path}"],
+            ["pnpm", "exec", "wrangler", "r2", "object", "put", f"{BUCKET}/{key}", f"--file={path}", f"--content-type={content_type}", "--remote"],
             cwd=ROOT,
             check=True,
         )

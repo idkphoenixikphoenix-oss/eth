@@ -41,12 +41,6 @@ function Discover() {
     list.splice(0, list.length, ...list.filter((member) => member.projects.length > 0))
   }
 
-  const random = () => {
-    const pick = members[Math.floor(Math.random() * members.length)]
-    if (!pick) return
-    void navigate({ to: '/$username', params: { username: pick.username } })
-  }
-
   return (
     <div className="flex min-h-svh flex-col">
       <SiteHeader />
@@ -56,7 +50,10 @@ function Discover() {
             <h1 className="text-xl font-semibold tracking-tight">Discover</h1>
             <p className="mt-1 text-sm text-text-2">Profiles and projects worth a look.</p>
           </div>
-          <button type="button" onClick={random} className="glass inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-foreground transition-colors hover:bg-white/[0.08]">
+          <button type="button" onClick={() => {
+              const pick = members[Math.floor(Math.random() * members.length)]
+              if (pick) void navigate({ to: '/$username', params: { username: pick.username } })
+            }} className="glass inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-foreground transition-colors hover:bg-white/[0.08]">
             <Shuffle className="size-3.5" aria-hidden="true" /> Random profile
           </button>
         </div>

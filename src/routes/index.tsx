@@ -21,7 +21,11 @@ function Home() {
   const [phase, setPhase] = useState<Phase>('intro')
 
   useEffect(() => {
-    if (sessionStorage.getItem(SESSION_KEY)) setPhase('main')
+    if (sessionStorage.getItem(SESSION_KEY)) {
+      // Read browser-only session state after hydration to avoid an SSR mismatch.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPhase('main')
+    }
   }, [])
 
   const enter = useCallback(() => {

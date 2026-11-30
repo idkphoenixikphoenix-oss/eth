@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { env } from 'cloudflare:workers'
-import { count, desc, eq, isNotNull } from 'drizzle-orm'
+import { and, count, desc, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { db } from '../../db'
 import {
   discordIdentities,
@@ -143,6 +143,7 @@ export const Route = createFileRoute('/api/admin')({
             const profileId = String(body.profileId ?? '')
             const profile = body.profile as Record<string, unknown> | undefined
             if (!/^[0-9a-f-]{36}$/i.test(profileId) || !profile) return json({ error: 'Invalid profile update' }, 400)
+            const username = String(profile.username ?? '').trim()
             const displayName = String(profile.displayName ?? '').trim()
             const bio = String(profile.bio ?? '')
             const visibility = String(profile.visibility ?? '')
@@ -151,7 +152,11 @@ export const Route = createFileRoute('/api/admin')({
             const accent = String(profile.accent ?? '#758DEB')
             const rawVolume = Number((profile.music as Record<string, unknown> | undefined)?.volume ?? 0.25)
             const volume = Math.round(rawVolume <= 1 ? rawVolume * 100 : rawVolume)
+            const usernameLength = Array.from(username).length
+            if (!usernameLength || usernameLength > 32 || /[\\/\\\\?#\\s\\u0000-\\u001f\\u007f]/u.test(username)) return json({ error: 'Username must be 1–32 characters and cannot contain spaces, slashes, or URL control characters.' }, 400)
             if (!displayName || displayName.length > 80 || bio.length > 280) return json({ error: 'Name or bio is outside the allowed length.' }, 400)
+            const [usernameOwner] = await db.select({ id: profiles.id }).from(profiles).where(and(sql`lower(${profiles.username}) = ${username.toLowerCase()}`, ne(profiles.id, profileId))).limit(1)
+            if (usernameOwner) return json({ error: 'That username is already in use (usernames are case-insensitive).' }, 409)
             if (!['public', 'unlisted', 'hidden', 'disabled', 'draft'].includes(visibility)) return json({ error: 'Invalid visibility.' }, 400)
             if (!['active', 'suspended', 'disabled'].includes(accountState)) return json({ error: 'Invalid account state.' }, 400)
             if (!['default', 'minimal', 'portfolio'].includes(layout)) return json({ error: 'Invalid profile layout.' }, 400)
@@ -166,6 +171,7 @@ export const Route = createFileRoute('/api/admin')({
 
             await db.transaction(async (tx) => {
               await tx.update(profiles).set({
+                username,
                 displayName,
                 title: String(profile.title ?? '').slice(0, 100) || null,
                 bio,
@@ -219,7 +225,7 @@ export const Route = createFileRoute('/api/admin')({
                 }).filter((project) => project.title))
               }
             })
-            await audit(actor, 'profile.update', profileId, { displayName, visibility, accountState })
+            await audit(actor, 'profile.update', profileId, { username, displayName, visibility, accountState })
             const updated = await getAdminProfileById(profileId)
             return json({ ok: true, member: updated })
           }

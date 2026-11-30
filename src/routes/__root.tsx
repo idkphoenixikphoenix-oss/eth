@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { NotFoundPage } from '@/components/error-pages'
 import { SiteAudio } from '@/components/eth/site-audio'
+import { ChristmasSnow } from '@/components/eth/christmas-snow'
 
 import '../styles.css'
 
@@ -42,6 +43,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head><HeadContent /></head>
       <body>
         <TooltipProvider>{children}</TooltipProvider>
+        <ChristmasSnow />
         <SiteAudio />
         <Toaster position="bottom-center" />
         <Scripts />

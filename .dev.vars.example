@@ -1,0 +1,13 @@
+# Local-only Cloudflare Worker variables. Copy to .dev.vars and replace placeholders.
+# Never commit .dev.vars or real secrets.
+
+CF_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
+CF_ACCESS_AUD=your-cloudflare-access-application-audience-tag
+ETH_OWNER_EMAILS=primary-owner@example.com
+
+DISCORD_BOT_TOKEN=
+DISCORD_GUILD_ID=
+ETH_GATEWAY_INGEST_SECRET=
+
+# Legacy Netlify Identity fallback only; remove after Cloudflare Access cutover.
+NETLIFY_IDENTITY_JWT_SECRET=

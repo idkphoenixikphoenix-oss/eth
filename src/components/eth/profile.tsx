@@ -7,7 +7,7 @@ import { Avatar } from './avatar'
 import { BadgeRow } from './badges'
 import { LinkIcon } from './link-icon'
 import { EthMark } from './logo'
-import { profileUrl, type Member, type Project } from '@/lib/fixtures'
+import { DEFAULT_PROFILE_CUSTOMIZATION, profileUrl, type Member, type Project } from '@/lib/fixtures'
 import { cdn, srcSet } from '@/lib/img'
 import { cn } from '@/lib/utils'
 
@@ -21,12 +21,12 @@ export function ProfileBackdrop({ m, contained }: { m: Member; contained?: boole
           srcSet={srcSet(m.background, [800, 1200, 1600, 2400])}
           sizes="100vw"
           alt=""
-          className="h-full w-full scale-105 object-cover blur-[2px] brightness-[0.55]"
+          className="h-full w-full scale-105 object-cover blur-[2px] brightness-[0.32] saturate-[0.7]"
         />
       ) : (
-        <div className="h-full w-full" style={{ background: `radial-gradient(60% 50% at 50% 0%, ${m.accent}14, transparent 70%), var(--background)` }} />
+        <div className="h-full w-full" style={{ background: 'radial-gradient(55% 38% at 50% 0%, rgba(255,255,255,.035), transparent 72%), #000' }} />
       )}
-      <div className="absolute inset-0 bg-background/35" />
+      <div className="absolute inset-0 bg-black/55" />
       <div className="vignette absolute inset-0" />
     </div>
   )
@@ -86,7 +86,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
   const center = align === 'center'
   return (
     <div className={cn('flex flex-col', center ? 'items-center text-center' : 'items-start text-left')}>
-      <Avatar name={m.displayName} accent={m.accent} size="xl" ring />
+      <Avatar name={m.displayName} accent={m.accent} url={m.discord?.avatarUrl} size="xl" ring />
       <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">{m.displayName}</h1>
       <p className="mt-0.5 font-mono text-xs text-text-3">@{m.username}</p>
       {m.title && <p className="mt-3 text-sm text-text-2">{m.title}</p>}
@@ -233,9 +233,66 @@ function Section({ title, children, action }: { title: string; children: React.R
 }
 
 export function ProfileView({ m }: { m: Member }) {
-  if (m.layout === 'portfolio') return <PortfolioLayout m={m} />
-  if (m.layout === 'minimal') return <MinimalLayout m={m} />
-  return <DefaultLayout m={m} />
+  const customization = { ...DEFAULT_PROFILE_CUSTOMIZATION, ...m.customization }
+  const [pointer, setPointer] = useState({ x: -100, y: -100, visible: false })
+
+  const playSound = (kind: 'click' | 'hover') => {
+    if (kind === 'hover' && !customization.hoverSound) return
+    if (kind === 'click' && customization.clickSound === 'off') return
+    if (typeof window === 'undefined' || !window.AudioContext) return
+    try {
+      const context = new window.AudioContext()
+      const now = context.currentTime
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      const preset = customization.clickSound
+      const frequency = kind === 'hover' ? 720 : preset === 'retro' ? 520 : preset === 'pop' ? 390 : preset === 'soft' ? 620 : 820
+      oscillator.type = preset === 'retro' ? 'square' : preset === 'pop' ? 'sine' : 'triangle'
+      oscillator.frequency.setValueAtTime(frequency, now)
+      if (preset === 'pop' && kind === 'click') oscillator.frequency.exponentialRampToValueAtTime(170, now + 0.075)
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime((kind === 'hover' ? 0.018 : 0.055) * customization.soundVolume, now + 0.008)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'hover' ? 0.035 : preset === 'retro' ? 0.11 : 0.075))
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start(now)
+      oscillator.stop(now + 0.13)
+      oscillator.onended = () => { void context.close() }
+    } catch {
+      // Decorative audio must never break profile navigation.
+    }
+  }
+
+  const layout = m.layout === 'portfolio'
+    ? <PortfolioLayout m={m} />
+    : m.layout === 'minimal'
+      ? <MinimalLayout m={m} />
+      : <DefaultLayout m={m} />
+
+  return (
+    <div
+      className={cn('profile-customized relative min-h-full', 'profile-cursor-' + customization.cursor, 'profile-effect-' + customization.effect, 'profile-entrance-' + customization.entrance, customization.cursorTrail && 'profile-has-trail')}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('a, button, [role="button"]')) playSound('click')
+      }}
+      onPointerOver={(event) => {
+        const target = (event.target as HTMLElement).closest('a, button, [role="button"]')
+        const previous = event.relatedTarget as HTMLElement | null
+        if (target && (!previous || !target.contains(previous))) playSound('hover')
+      }}
+      onPointerMove={(event) => {
+        if ((customization.cursorTrail || customization.cursor === 'glow') && event.pointerType === 'mouse') setPointer({ x: event.clientX, y: event.clientY, visible: true })
+      }}
+      onPointerLeave={() => setPointer((current) => ({ ...current, visible: false }))}
+    >
+      {layout}
+      {(customization.cursorTrail || customization.cursor === 'glow') && pointer.visible && (
+        <div className="profile-cursor-trail" aria-hidden="true" style={{ left: pointer.x, top: pointer.y }}>
+          <span /><span /><i />
+        </div>
+      )}
+    </div>
+  )
 }
 
 function DefaultLayout({ m }: { m: Member }) {

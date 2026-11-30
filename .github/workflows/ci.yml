@@ -1,0 +1,53 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Validate Discord Gateway runtime syntax
+        run: node --check services/discord-gateway/bot.mjs
+      - name: Build Discord Gateway container
+        run: docker build -t eth-discord-gateway -f services/discord-gateway/Dockerfile services/discord-gateway
+      - name: Validate migration utility syntax
+        run: python3 -m py_compile scripts/migrate-netlify-to-d1.py
+      - name: Validate D1 migration SQL
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          connection = sqlite3.connect(":memory:")
+          connection.executescript(Path("migrations/0001_eth_d1.sql").read_text())
+          tables = connection.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
+          print(f"Validated D1 schema: {len(tables)} tables")
+          PY
+      - name: Generate route tree and production build
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Tests
+        run: pnpm test
+      - name: Production build
+        run: pnpm build
+      - name: Cloudflare deployment dry run
+        run: pnpm exec wrangler deploy --dry-run

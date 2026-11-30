@@ -9,6 +9,8 @@ const nav = [
   { to: '/discover', label: 'Discover' },
 ] as const
 
+const discordInvite = 'https://discord.gg/reimburse'
+
 export function SiteHeader({ transparent }: { transparent?: boolean }) {
   return (
     <header
@@ -32,6 +34,9 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
               {n.label}
             </Link>
           ))}
+          <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground">
+            Discord
+          </a>
           <span className="mx-2 h-4 w-px bg-border" />
           <Link to="/login" className="rounded-md border border-border bg-white/[0.04] px-3 py-1.5 text-foreground transition-colors hover:bg-white/[0.08]">
             Sign in
@@ -52,6 +57,9 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
                   {n.label}
                 </Link>
               ))}
+              <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
+                Discord
+              </a>
               <Link to="/login" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
                 Sign in
               </Link>

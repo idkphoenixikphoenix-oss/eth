@@ -1,32 +1,31 @@
 # ETH
 
-ETH is a private, invitation-only bio and digital identity platform hosted at https://ethereums.me. Members get a curated public profile at `ethereums.me/username`; the two owners control every profile and the whole site from an owner panel. ETH is a community brand, not a cryptocurrency product.
+ETH is an invite-only member and profile platform built with TanStack Start, React, TypeScript, and Tailwind CSS. The application is now configured for Cloudflare Workers using the official Cloudflare Vite plugin and Wrangler.
 
-## What is live
+## Current implementation status
 
-- Cinematic entrance sequence and homepage
-- Member directory (`/members`) and discovery (`/discover`)
-- Member profiles (`/:username`) with three layouts, and project pages (`/:username/projects`)
-- Sign-in and invitation screens (submission opens in a later milestone)
-- Owner panel (`/owner`): dashboard, members, profiles and a profile editor with live preview
+- Public Members, Discover, and public profile pages read live profile, project, social-link, Discord-cache, view, and reaction records from the database.
+- The owner dashboard and owner Members list read live database records.
+- Owner Discord identity management and global music controls are implemented behind server-side owner verification.
+- Primary owners can grant/revoke delegated admin-panel access by email at `/owner/admins`; delegated admins cannot manage the admin allowlist.
+- Cloudflare Access JWT verification is supported for owner routes and APIs.
+- Profile music takes priority over global music through the site-wide audio controller.
+- The Discord Gateway service has a Node 22 Dockerfile and Railway deployment configuration; live presence still requires deploying it with secrets and privileged intents.
 
-All content currently comes from sample data in `src/lib/fixtures.ts`.
+## Remaining production work
 
-## Tech
+The current database adapter and schema are still Netlify Database/PostgreSQL. The D1 migration and R2 audio storage migration are not complete, and the Cloudflare Worker does not yet have D1/R2 bindings configured. The profile editor and some other owner screens still contain preview-only behavior. The Discord Gateway has not been deployed to a persistent host, and production secrets/Cloudflare Access policies have not been configured.
 
-- TanStack Start (React 19, TypeScript, Vite) on Netlify
-- Tailwind CSS 4 with ETH tokens in `src/styles.css`
-- Radix-based UI components, lucide icons
-- Netlify Image CDN for imagery
-- Planned: Netlify Database (Postgres + Drizzle), Netlify Identity, Netlify Blobs
+Do not treat the application as production-ready or deploy it to the production domain until those remaining items are completed and verified.
 
-## Run locally
+## Development
 
-```bash
-pnpm install
-netlify dev   # or: pnpm dev
-```
+- `pnpm dev` — Vite development server
+- `pnpm lint` — ESLint
+- `pnpm typecheck` — TypeScript
+- `pnpm test` — Vitest
+- `pnpm build` — production build
+- `pnpm deploy` — build and deploy with Wrangler
+- `pnpm cf-typegen` — generate Cloudflare binding types
 
-## Roadmap
-
-See [PLAN.md](PLAN.md). Next up are the database schema and storage, followed by Identity, owner authorization and invitations.
+See [Discord, storage, and owner-auth deployment notes](docs/discord-and-global-music.md) before configuring a deployment.

@@ -1,12 +1,12 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, Shuffle } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 import { SiteFooter } from '@/components/eth/site-footer'
 import { Avatar } from '@/components/eth/avatar'
 import { BadgeRow } from '@/components/eth/badges'
 import { MemberRow } from '@/components/eth/member-row'
-import { COLLECTIONS, listedMembers, type Member } from '@/lib/fixtures'
+import { COLLECTIONS, type Member } from '@/lib/fixtures'
 import { cdn } from '@/lib/img'
 import { cn } from '@/lib/utils'
 
@@ -24,24 +24,35 @@ const tabs = [
 type Tab = (typeof tabs)[number]['id']
 
 function Discover() {
-  const members = listedMembers()
+  const [members, setMembers] = useState<Member[]>([])
+  const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('trending')
+  useEffect(() => {
+    let active = true
+    fetch('/api/members', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not load members')
+        return await response.json() as { members: Member[] }
+      })
+      .then((data) => { if (active) setMembers(data.members) })
+      .catch(() => { if (active) setMembers([]) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  const [profileIndex, setProfileIndex] = useState(0)
   const spotlight = members.find((m) => m.featured) ?? members[0]
   const project = members.flatMap((m) => m.projects.filter((p) => p.featured).map((p) => ({ p, m })))[0]
 
-  const list = useMemo(() => {
-    const l = [...members]
-    if (tab === 'trending') return l.sort((a, b) => b.stats.views + b.stats.likes * 4 - (a.stats.views + a.stats.likes * 4))
-    if (tab === 'recent') return l.sort((a, b) => b.joined.localeCompare(a.joined))
-    if (tab === 'liked') return l.sort((a, b) => b.stats.likes - a.stats.likes)
-    return l.filter((m) => m.projects.length > 0)
-  }, [tab, members])
-
-  const random = () => {
-    const pick = members[Math.floor(Math.random() * members.length)]
-    if (!pick) return
-    void navigate({ to: '/$username', params: { username: pick.username } })
+  const list = [...members]
+  if (tab === 'trending') {
+    list.sort((a, b) => b.stats.views + b.stats.likes * 4 - (a.stats.views + a.stats.likes * 4))
+  } else if (tab === 'recent') {
+    list.sort((a, b) => b.joined.localeCompare(a.joined))
+  } else if (tab === 'liked') {
+    list.sort((a, b) => b.stats.likes - a.stats.likes)
+  } else {
+    list.splice(0, list.length, ...list.filter((member) => member.projects.length > 0))
   }
 
   return (
@@ -53,8 +64,12 @@ function Discover() {
             <h1 className="text-xl font-semibold tracking-tight">Discover</h1>
             <p className="mt-1 text-sm text-text-2">Profiles and projects worth a look.</p>
           </div>
-          <button type="button" onClick={random} className="glass inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-foreground transition-colors hover:bg-white/[0.08]">
-            <Shuffle className="size-3.5" aria-hidden="true" /> Random profile
+          <button type="button" onClick={() => {
+              const pick = members[profileIndex % Math.max(members.length, 1)]
+              setProfileIndex((index) => index + 1)
+              if (pick) void navigate({ to: '/$username', params: { username: pick.username } })
+            }} className="glass inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-foreground transition-colors hover:bg-white/[0.08]">
+            <Shuffle className="size-3.5" aria-hidden="true" /> Next profile
           </button>
         </div>
 
@@ -95,7 +110,7 @@ function Discover() {
               ))}
             </div>
             <div className="mt-2 divide-y divide-white/[0.05]">
-              {list.map((m) => <MemberRow key={m.id} m={m} />)}
+              {loading ? <p className="py-8 text-sm text-text-3">Loading members…</p> : list.map((m) => <MemberRow key={m.id} m={m} />)}
             </div>
           </section>
 

@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "music_enabled" boolean NOT NULL DEFAULT false, ADD COLUMN "music_url" text, ADD COLUMN "music_volume" integer NOT NULL DEFAULT 25 CHECK ("music_volume" BETWEEN 0 AND 100);

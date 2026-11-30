@@ -1,137 +1,29 @@
 import { sql } from 'drizzle-orm'
-import {
-  boolean,
-  date,
-  index,
-  integer,
-  pgTable,
-  primaryKey,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from 'drizzle-orm/pg-core'
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, bytea } from 'drizzle-orm/pg-core'
 
-/**
- * ETH data model. Profiles are created by the owners only; there is no seed
- * data and no sample members. Badge definitions live in `src/lib/catalog.ts`
- * until the badge studio moves them here.
- */
-
-export const profiles = pgTable(
-  'profiles',
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    username: text().notNull(),
-    displayName: text('display_name').notNull(),
-    title: text(),
-    bio: text().notNull().default(''),
-    status: text(),
-    location: text(),
-    accent: text().notNull().default('#758DEB'),
-    layout: text().notNull().default('default'),
-    backgroundUrl: text('background_url'),
-    category: text(),
-    skills: text().array().notNull().default(sql`'{}'::text[]`),
-    badges: text().array().notNull().default(sql`'{}'::text[]`),
-    featured: boolean().notNull().default(false),
-    visibility: text().notNull().default('draft'),
-    accountState: text('account_state').notNull().default('active'),
-    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex('profiles_username_lower_idx').on(sql`lower(${t.username})`),
-    index('profiles_listing_idx').on(t.visibility, t.accountState, t.joinedAt),
-  ],
-)
-
-export const socialLinks = pgTable(
-  'social_links',
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    platform: text().notNull(),
-    title: text().notNull(),
-    url: text().notNull(),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [index('social_links_profile_idx').on(t.profileId, t.sortOrder)],
-)
-
-export const projects = pgTable(
-  'projects',
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    slug: text().notNull(),
-    title: text().notNull(),
-    summary: text().notNull().default(''),
-    category: text().notNull().default('Other'),
-    status: text().notNull().default('Active'),
-    technologies: text().array().notNull().default(sql`'{}'::text[]`),
-    imageUrl: text('image_url'),
-    url: text(),
-    repo: text(),
-    featured: boolean().notNull().default(false),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [
-    uniqueIndex('projects_profile_slug_idx').on(t.profileId, t.slug),
-    index('projects_featured_idx').on(t.featured),
-  ],
-)
-
-export const collections = pgTable('collections', {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull(),
-  description: text().notNull().default(''),
-  sortOrder: integer('sort_order').notNull().default(0),
+/** ETH data model. Profiles are created by the owners only. */
+export const profiles = pgTable('profiles', {
+  id: uuid().primaryKey().defaultRandom(), username: text().notNull(), displayName: text('display_name').notNull(), title: text(), bio: text().notNull().default(''),
+  status: text(), location: text(), accent: text().notNull().default('#758DEB'), layout: text().notNull().default('default'), backgroundUrl: text('background_url'),
+  category: text(), skills: text().array().notNull().default(sql`'{}'::text[]`), badges: text().array().notNull().default(sql`'{}'::text[]`),
+  featured: boolean().notNull().default(false), customization: jsonb().notNull().default(sql`'{}'::jsonb`), musicEnabled: boolean('music_enabled').notNull().default(false), musicUrl: text('music_url'), musicVolume: integer('music_volume').notNull().default(25), visibility: text().notNull().default('draft'), accountState: text('account_state').notNull().default('active'),
+  joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('profiles_username_lower_idx').on(sql`lower(${t.username})`), index('profiles_listing_idx').on(t.visibility, t.accountState, t.joinedAt)])
+export const socialLinks = pgTable('social_links', { id: uuid().primaryKey().defaultRandom(), profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), platform: text().notNull(), title: text().notNull(), url: text().notNull(), sortOrder: integer('sort_order').notNull().default(0) }, (t) => [index('social_links_profile_idx').on(t.profileId, t.sortOrder)])
+export const projects = pgTable('projects', { id: uuid().primaryKey().defaultRandom(), profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), slug: text().notNull(), title: text().notNull(), summary: text().notNull().default(''), category: text().notNull().default('Other'), status: text().notNull().default('Active'), technologies: text().array().notNull().default(sql`'{}'::text[]`), imageUrl: text('image_url'), url: text(), repo: text(), featured: boolean().notNull().default(false), sortOrder: integer('sort_order').notNull().default(0) }, (t) => [uniqueIndex('projects_profile_slug_idx').on(t.profileId, t.slug), index('projects_featured_idx').on(t.featured)])
+export const collections = pgTable('collections', { id: uuid().primaryKey().defaultRandom(), name: text().notNull(), description: text().notNull().default(''), sortOrder: integer('sort_order').notNull().default(0), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() })
+export const collectionMembers = pgTable('collection_members', { collectionId: uuid('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }), profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), sortOrder: integer('sort_order').notNull().default(0) }, (t) => [primaryKey({ columns: [t.collectionId, t.profileId] })])
+export const profileViews = pgTable('profile_views', { profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), visitorHash: text('visitor_hash').notNull(), visitDate: date('visit_date').notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() }, (t) => [primaryKey({ columns: [t.profileId, t.visitorHash, t.visitDate] })])
+export const profileReactions = pgTable('profile_reactions', { profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }), memberId: text('member_id').notNull(), kind: text().notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() }, (t) => [primaryKey({ columns: [t.profileId, t.memberId] })])
+export const discordIdentities = pgTable('discord_identities', { profileId: uuid('profile_id').primaryKey().references(() => profiles.id, { onDelete: 'cascade' }), discordId: text('discord_id').notNull(), username: text().notNull(), globalName: text('global_name'), discriminator: text(), avatarHash: text('avatar_hash'), avatarUrl: text('avatar_url'), verified: boolean().notNull().default(false), verificationMethod: text('verification_method').notNull().default('owner_manual'), linkedAt: timestamp('linked_at', { withTimezone: true }).notNull().defaultNow(), lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }), presenceStatus: text('presence_status').notNull().default('unknown'), activities: jsonb('activities').notNull().default(sql`'[]'::jsonb`), presenceUpdatedAt: timestamp('presence_updated_at', { withTimezone: true }) }, (t) => [uniqueIndex('discord_identities_discord_id_unique').on(t.discordId), index('discord_identities_status_idx').on(t.presenceStatus)])
+export const globalMusicSettings = pgTable('global_music_settings', { id: integer('id').primaryKey().default(1), enabled: boolean().notNull().default(false), assetKey: text('asset_key'), assetUrl: text('asset_url'), volume: integer().notNull().default(25), autoplay: boolean().notNull().default(false), updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(), updatedBy: text('updated_by') })
+export const globalMusicAssets = pgTable('global_music_assets', { id: text().primaryKey(), fileName: text('file_name').notNull(), contentType: text('content_type').notNull(), objectKey: text('object_key'), data: bytea(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() })
+export const ownerAuditLog = pgTable('owner_audit_log', { id: uuid().primaryKey().defaultRandom(), actor: text().notNull(), action: text().notNull(), targetProfileId: uuid('target_profile_id').references(() => profiles.id, { onDelete: 'set null' }), details: jsonb().notNull().default(sql`'{}'::jsonb`), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() }, (t) => [index('owner_audit_log_created_idx').on(t.createdAt)])
+/** Delegated owner-panel access. Primary owners remain in ETH_OWNER_EMAILS. */
+export const delegatedAdmins = pgTable('delegated_admins', {
+  email: text().primaryKey(),
+  role: text().notNull().default('admin'),
+  permissions: jsonb().notNull().default(sql`'[]'::jsonb`),
+  grantedBy: text('granted_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
-
-export const collectionMembers = pgTable(
-  'collection_members',
-  {
-    collectionId: uuid('collection_id')
-      .notNull()
-      .references(() => collections.id, { onDelete: 'cascade' }),
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    sortOrder: integer('sort_order').notNull().default(0),
-  },
-  (t) => [primaryKey({ columns: [t.collectionId, t.profileId] })],
-)
-
-/** One row per hashed visitor, per profile, per UTC day. */
-export const profileViews = pgTable(
-  'profile_views',
-  {
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    visitorHash: text('visitor_hash').notNull(),
-    visitDate: date('visit_date').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.profileId, t.visitorHash, t.visitDate] })],
-)
-
-/** One reaction per member per profile. Written once member sign-in exists. */
-export const profileReactions = pgTable(
-  'profile_reactions',
-  {
-    profileId: uuid('profile_id')
-      .notNull()
-      .references(() => profiles.id, { onDelete: 'cascade' }),
-    memberId: text('member_id').notNull(),
-    kind: text().notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.profileId, t.memberId] })],
-)

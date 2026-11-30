@@ -173,6 +173,9 @@ function Main({ visible }: { visible: boolean }) {
             >
               Members
             </button>
+            <a href="https://discord.gg/reimburse" target="_blank" rel="noreferrer" className="glass rounded-md px-4 py-2 text-sm text-foreground transition-colors hover:bg-white/[0.08]">
+              Discord
+            </a>
           </div>
         </div>
 

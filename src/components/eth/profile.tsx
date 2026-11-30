@@ -21,12 +21,12 @@ export function ProfileBackdrop({ m, contained }: { m: Member; contained?: boole
           srcSet={srcSet(m.background, [800, 1200, 1600, 2400])}
           sizes="100vw"
           alt=""
-          className="h-full w-full scale-105 object-cover blur-[2px] brightness-[0.55]"
+          className="h-full w-full scale-105 object-cover blur-[2px] brightness-[0.32] saturate-[0.7]"
         />
       ) : (
-        <div className="h-full w-full" style={{ background: `radial-gradient(60% 50% at 50% 0%, ${m.accent}14, transparent 70%), var(--background)` }} />
+        <div className="h-full w-full" style={{ background: 'radial-gradient(55% 38% at 50% 0%, rgba(255,255,255,.035), transparent 72%), #000' }} />
       )}
-      <div className="absolute inset-0 bg-background/35" />
+      <div className="absolute inset-0 bg-black/55" />
       <div className="vignette absolute inset-0" />
     </div>
   )

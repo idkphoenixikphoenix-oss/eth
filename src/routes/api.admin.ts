@@ -1,12 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { eq } from 'drizzle-orm'
+import { count, desc, eq } from 'drizzle-orm'
 import { db } from '../../db'
 import {
   discordIdentities,
   globalMusicAssets,
   globalMusicSettings,
   ownerAuditLog,
+  profileReactions,
+  profileViews,
   profiles,
+  projects,
 } from '../../db/schema'
 import { normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
@@ -22,6 +25,31 @@ export const Route = createFileRoute('/api/admin')({
         const actor = await verifyOwner(request)
         if (!actor) return json({ error: 'Forbidden' }, 403)
         const query = new URL(request.url).searchParams
+        if (query.get('action') === 'overview') {
+          const [total, active, suspended, published, views, likes, projectCount, recent] = await Promise.all([
+            db.select({ value: count() }).from(profiles),
+            db.select({ value: count() }).from(profiles).where(eq(profiles.accountState, 'active')),
+            db.select({ value: count() }).from(profiles).where(eq(profiles.accountState, 'suspended')),
+            db.select({ value: count() }).from(profiles).where(eq(profiles.visibility, 'public')),
+            db.select({ value: count() }).from(profileViews),
+            db.select({ value: count() }).from(profileReactions).where(eq(profileReactions.kind, 'like')),
+            db.select({ value: count() }).from(projects),
+            db.select({ id: profiles.id, username: profiles.username, displayName: profiles.displayName, joinedAt: profiles.joinedAt })
+              .from(profiles).orderBy(desc(profiles.joinedAt)).limit(5),
+          ])
+          return json({
+            stats: {
+              members: total[0]?.value ?? 0,
+              active: active[0]?.value ?? 0,
+              suspended: suspended[0]?.value ?? 0,
+              published: published[0]?.value ?? 0,
+              views: views[0]?.value ?? 0,
+              likes: likes[0]?.value ?? 0,
+              projects: projectCount[0]?.value ?? 0,
+            },
+            recent,
+          })
+        }
         if (query.get('action') !== 'members') return json({ error: 'Unknown action' }, 400)
 
         const rows = await db

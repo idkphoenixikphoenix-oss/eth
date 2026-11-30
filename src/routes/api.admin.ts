@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { env } from 'cloudflare:workers'
-import { and, count, desc, eq, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
 import { db } from '../../db'
 import {
   discordIdentities,
@@ -17,7 +17,7 @@ import { normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, isPrimaryOwnerEmail, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
 import { getAdminProfileById } from '@/lib/server/member-data'
 
-async function audit(actor: string, action: string, profileId: string | null, details: object) {
+async function audit(actor: string, action: string, profileId: string | null, details: Record<string, unknown>) {
   await db.insert(ownerAuditLog).values({ actor, action, targetProfileId: profileId, details })
 }
 
@@ -108,15 +108,14 @@ export const Route = createFileRoute('/api/admin')({
             const bucket = (env as unknown as { MUSIC_BUCKET?: {
               put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
             } }).MUSIC_BUCKET
-            if (bucket) {
-              await bucket.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
-            }
+            if (!bucket) return json({ error: 'Cloudflare R2 binding MUSIC_BUCKET is not configured.' }, 503)
+
+            await bucket.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
             await db.insert(globalMusicAssets).values({
               id,
               fileName: file.name.slice(0, 180),
               contentType: file.type,
-              objectKey: bucket ? objectKey : null,
-              data: bucket ? null : Buffer.from(await file.arrayBuffer()),
+              objectKey,
             })
             await db.insert(globalMusicSettings)
               .values({ id: 1, assetKey: id, assetUrl: `/api/music/${id}`, enabled: true, updatedBy: actor })
@@ -185,8 +184,8 @@ export const Route = createFileRoute('/api/admin')({
               entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance)) ? String(rawCustomization.entrance) : 'fade',
             }
 
-            await db.transaction(async (tx) => {
-              await tx.update(profiles).set({
+            const statements: unknown[] = [
+              db.update(profiles).set({
                 username,
                 displayName,
                 title: String(profile.title ?? '').slice(0, 100) || null,
@@ -207,41 +206,51 @@ export const Route = createFileRoute('/api/admin')({
                 musicUrl: String(music?.src ?? '').slice(0, 500) || null,
                 musicVolume: volume,
                 updatedAt: new Date(),
-              }).where(eq(profiles.id, profileId))
-              await tx.delete(socialLinks).where(eq(socialLinks.profileId, profileId))
-              if (links.length) {
-                await tx.insert(socialLinks).values(links.map((item) => {
-                  const link = item as Record<string, unknown>
-                  return {
-                    id: crypto.randomUUID(), profileId,
-                    platform: String(link.platform ?? 'website').slice(0, 40),
-                    title: String(link.title ?? '').slice(0, 80),
-                    url: String(link.url ?? '').slice(0, 500),
-                    sortOrder: Number.isInteger(link.sortOrder) ? Number(link.sortOrder) : 0,
-                  }
-                }).filter((link) => link.title && /^https?:\/\//i.test(link.url)))
+              }).where(eq(profiles.id, profileId)),
+              db.delete(socialLinks).where(eq(socialLinks.profileId, profileId)),
+              db.delete(projects).where(eq(projects.profileId, profileId)),
+            ]
+
+            const validLinks = links.map((item) => {
+              const link = item as Record<string, unknown>
+              return {
+                id: crypto.randomUUID(),
+                profileId,
+                platform: String(link.platform ?? 'website').slice(0, 40),
+                title: String(link.title ?? '').slice(0, 80),
+                url: String(link.url ?? '').slice(0, 500),
+                sortOrder: Number.isInteger(link.sortOrder) ? Number(link.sortOrder) : 0,
               }
-              await tx.delete(projects).where(eq(projects.profileId, profileId))
-              if (projectRows.length) {
-                await tx.insert(projects).values(projectRows.map((item, index) => {
-                  const project = item as Record<string, unknown>
-                  return {
-                    id: crypto.randomUUID(), profileId,
-                    slug: String(project.slug ?? `project-${index + 1}`).slice(0, 80),
-                    title: String(project.title ?? '').slice(0, 100),
-                    summary: String(project.summary ?? '').slice(0, 500),
-                    category: String(project.category ?? 'Other').slice(0, 60),
-                    status: String(project.status ?? 'Active').slice(0, 40),
-                    technologies: Array.isArray(project.technologies) ? project.technologies.slice(0, 20).map(String) : [],
-                    imageUrl: String(project.image ?? '').slice(0, 500) || null,
-                    url: String(project.url ?? '').slice(0, 500) || null,
-                    repo: String(project.repo ?? '').slice(0, 500) || null,
-                    featured: project.featured === true,
-                    sortOrder: index,
-                  }
-                }).filter((project) => project.title))
+            }).filter((link) => link.title && /^https?:\/\//i.test(link.url))
+
+            if (validLinks.length) {
+              statements.push(db.insert(socialLinks).values(validLinks))
+            }
+
+            const validProjects = projectRows.map((item, index) => {
+              const project = item as Record<string, unknown>
+              return {
+                id: crypto.randomUUID(),
+                profileId,
+                slug: String(project.slug ?? `project-${index + 1}`).slice(0, 80),
+                title: String(project.title ?? '').slice(0, 100),
+                summary: String(project.summary ?? '').slice(0, 500),
+                category: String(project.category ?? 'Other').slice(0, 60),
+                status: String(project.status ?? 'Active').slice(0, 40),
+                technologies: Array.isArray(project.technologies) ? project.technologies.slice(0, 20).map(String) : [],
+                imageUrl: String(project.image ?? '').slice(0, 500) || null,
+                url: String(project.url ?? '').slice(0, 500) || null,
+                repo: String(project.repo ?? '').slice(0, 500) || null,
+                featured: project.featured === true,
+                sortOrder: index,
               }
-            })
+            }).filter((project) => project.title)
+
+            if (validProjects.length) {
+              statements.push(db.insert(projects).values(validProjects))
+            }
+
+            await db.batch(statements as never)
             await audit(actor, 'profile.update', profileId, { username, displayName, visibility, accountState })
             const updated = await getAdminProfileById(profileId)
             return json({ ok: true, member: updated })
@@ -320,26 +329,6 @@ export const Route = createFileRoute('/api/admin')({
             await db.delete(discordIdentities).where(eq(discordIdentities.profileId, profileId))
             await audit(actor, 'discord.unlink', profileId, {})
             return json({ ok: true })
-          }
-
-          if (body.action === 'migrate-music-to-r2') {
-            const bucket = (env as unknown as { MUSIC_BUCKET?: {
-              put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
-            } }).MUSIC_BUCKET
-            if (!bucket) return json({ error: 'Cloudflare R2 binding MUSIC_BUCKET is not configured.' }, 503)
-            const legacyAssets = await db.select().from(globalMusicAssets).where(isNotNull(globalMusicAssets.data)).limit(25)
-            let migrated = 0
-            for (const asset of legacyAssets) {
-              if (!asset.data) continue
-              const objectKey = `music/${asset.id}`
-              await bucket.put(objectKey, new Blob([new Uint8Array(asset.data)]).stream(), {
-                httpMetadata: { contentType: asset.contentType },
-              })
-              await db.update(globalMusicAssets).set({ objectKey, data: null }).where(eq(globalMusicAssets.id, asset.id))
-              migrated += 1
-            }
-            await audit(actor, 'global_music.migrate_to_r2', null, { migrated })
-            return json({ ok: true, migrated, hasMore: legacyAssets.length === 25 })
           }
 
           if (body.action === 'music-settings') {

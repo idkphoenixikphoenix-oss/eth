@@ -13,12 +13,12 @@ on:
       d1_database_name:
         description: Existing Cloudflare D1 database name
         required: true
-        default: eth-db
+        default: eth-production
         type: string
       r2_bucket_name:
         description: Existing Cloudflare R2 bucket name
         required: true
-        default: eth-music-assets
+        default: eth-media
         type: string
 
 permissions:
@@ -59,7 +59,5 @@ jobs:
           test -n "$NETLIFY_DB_URL"
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-      - name: Apply idempotent D1 schema
-        run: pnpm exec wrangler d1 execute "$D1_DATABASE_NAME" --remote --file=migrations/0001_eth_d1.sql
       - name: Copy PostgreSQL records and upload audio to R2
         run: python scripts/migrate-netlify-to-d1.py

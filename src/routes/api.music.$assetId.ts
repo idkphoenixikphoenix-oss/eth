@@ -13,32 +13,25 @@ export const Route = createFileRoute('/api/music/$assetId')({
     handlers: {
       GET: async ({ params }) => {
         const [asset] = await db
-          .select({ contentType: globalMusicAssets.contentType, objectKey: globalMusicAssets.objectKey, data: globalMusicAssets.data })
+          .select({ contentType: globalMusicAssets.contentType, objectKey: globalMusicAssets.objectKey })
           .from(globalMusicAssets)
           .where(eq(globalMusicAssets.id, params.assetId))
           .limit(1)
         if (!asset) return new Response('Not found', { status: 404 })
 
         const bucket = (env as unknown as { MUSIC_BUCKET?: MusicBucket }).MUSIC_BUCKET
-        if (asset.objectKey && bucket) {
-          const object = await bucket.get(asset.objectKey)
-          if (!object) return new Response('Not found', { status: 404 })
-          return new Response(object.body, {
-            headers: {
-              'content-type': object.httpMetadata?.contentType ?? asset.contentType,
-              'cache-control': 'public, max-age=31536000, immutable',
-              'x-content-type-options': 'nosniff',
-              ...(object.httpEtag ? { etag: object.httpEtag } : {}),
-            },
-          })
+        if (!bucket || !asset.objectKey) {
+          return new Response('Music object storage is not configured', { status: 503 })
         }
 
-        if (!asset.data) return new Response('Music object storage is not configured', { status: 503 })
-        return new Response(new Uint8Array(asset.data).buffer, {
+        const object = await bucket.get(asset.objectKey)
+        if (!object) return new Response('Not found', { status: 404 })
+        return new Response(object.body, {
           headers: {
-            'content-type': asset.contentType,
+            'content-type': object.httpMetadata?.contentType ?? asset.contentType,
             'cache-control': 'public, max-age=31536000, immutable',
             'x-content-type-options': 'nosniff',
+            ...(object.httpEtag ? { etag: object.httpEtag } : {}),
           },
         })
       },

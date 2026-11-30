@@ -1,16 +1,25 @@
-import { drizzle } from 'drizzle-orm/netlify-db'
+import { env } from 'cloudflare:workers'
+import { drizzle } from 'drizzle-orm/d1'
 import * as schema from './schema'
 
-type Database = ReturnType<typeof drizzle>
+type D1Binding = Parameters<typeof drizzle>[0]
+type Database = ReturnType<typeof drizzle<typeof schema>>
+
 let instance: Database | undefined
-const getInstance = () => {
-  if (!instance) instance = drizzle({ schema }) as unknown as Database
+
+function getInstance(): Database {
+  if (instance) return instance
+
+  const binding = (env as unknown as { DB?: D1Binding }).DB
+  if (!binding) {
+    throw new Error('Cloudflare D1 binding DB is not configured.')
+  }
+
+  instance = drizzle(binding, { schema }) as Database
   return instance
 }
 
-/** Defer Netlify DB initialization until a server route actually queries it.
- * This keeps route-tree imports and SSR component tests independent of secrets.
- */
+/** Lazy initialization keeps route imports and tests independent of Worker bindings. */
 export const db = new Proxy({} as Database, {
   get(_target, property) {
     const database = getInstance()

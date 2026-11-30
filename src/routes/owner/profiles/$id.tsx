@@ -92,6 +92,8 @@ function Editor() {
           </div>
           <div className="space-y-5 p-4">
             {tab === 'General' && <>
+              <TextField label="Username / profile URL" value={draft.username} onChange={(value) => set('username', value)} />
+              <p className="-mt-3 text-[10px] leading-relaxed text-text-3">1–32 characters. Supports single characters, underscores, punctuation, and emoji. No spaces or slashes. Usernames are case-insensitive and must be unique.</p>
               <TextField label="Display name" value={draft.displayName} onChange={(value) => set('displayName', value)} />
               <TextField label="Title" value={draft.title ?? ''} onChange={(value) => set('title', value || undefined)} />
               <TextField label="Status" value={draft.status ?? ''} onChange={(value) => set('status', value || undefined)} />

@@ -25,6 +25,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      - name: Validate Discord Gateway runtime syntax
+        run: node --check services/discord-gateway/bot.mjs
+      - name: Build Discord Gateway container
+        run: docker build -t eth-discord-gateway -f services/discord-gateway/Dockerfile services/discord-gateway
       - name: Validate migration utility syntax
         run: python3 -m py_compile scripts/migrate-netlify-to-d1.py
       - name: Validate D1 migration SQL

@@ -202,3 +202,45 @@ body {
     animation: none !important;
   }
 }
+
+
+/* Site-wide Christmas snowfall: subtle, slow, and behind interactive UI. */
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.christmas-snow__flake {
+  position: absolute;
+  top: -12px;
+  display: block;
+  border-radius: 999px;
+  background: rgba(245, 249, 255, 0.92);
+  box-shadow: 0 0 5px rgba(220, 235, 255, 0.22);
+  will-change: transform;
+  animation-name: christmas-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes christmas-snowfall {
+  0% {
+    transform: translate3d(0, -12px, 0);
+  }
+  50% {
+    transform: translate3d(calc(var(--snow-drift) * 0.45), 50vh, 0);
+  }
+  100% {
+    transform: translate3d(var(--snow-drift), calc(100vh + 24px), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow {
+    display: none;
+  }
+}

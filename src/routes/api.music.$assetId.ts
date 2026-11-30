@@ -13,7 +13,7 @@ export const Route = createFileRoute('/api/music/$assetId')({
           .where(eq(globalMusicAssets.id, params.assetId))
           .limit(1)
         if (!asset) return new Response('Not found', { status: 404 })
-        return new Response(asset.data, {
+        return new Response(new Uint8Array(asset.data).buffer, {
           headers: {
             'content-type': asset.contentType,
             'cache-control': 'public, max-age=31536000, immutable',

@@ -23,6 +23,8 @@ jobs:
       - name: Lint (existing repository baseline)
         run: pnpm lint
         continue-on-error: true
+      - name: Generate route tree and production build
+        run: pnpm build
       - name: Typecheck
         run: pnpm typecheck
       - name: Tests

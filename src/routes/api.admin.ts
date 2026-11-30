@@ -66,7 +66,7 @@ export const Route = createFileRoute('/api/admin')({
               id,
               fileName: file.name.slice(0, 180),
               contentType: file.type,
-              data: new Uint8Array(await file.arrayBuffer()),
+              data: Buffer.from(await file.arrayBuffer()),
             })
             await db.insert(globalMusicSettings)
               .values({ id: 1, assetKey: id, assetUrl: `/api/music/${id}`, enabled: true, updatedBy: actor })

@@ -27,6 +27,7 @@ function Discover() {
   const members = listedMembers()
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>('trending')
+  const [profileIndex, setProfileIndex] = useState(0)
   const spotlight = members.find((m) => m.featured) ?? members[0]
   const project = members.flatMap((m) => m.projects.filter((p) => p.featured).map((p) => ({ p, m })))[0]
 
@@ -51,10 +52,11 @@ function Discover() {
             <p className="mt-1 text-sm text-text-2">Profiles and projects worth a look.</p>
           </div>
           <button type="button" onClick={() => {
-              const pick = members[Math.floor(Math.random() * members.length)]
+              const pick = members[profileIndex % Math.max(members.length, 1)]
+              setProfileIndex((index) => index + 1)
               if (pick) void navigate({ to: '/$username', params: { username: pick.username } })
             }} className="glass inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs text-foreground transition-colors hover:bg-white/[0.08]">
-            <Shuffle className="size-3.5" aria-hidden="true" /> Random profile
+            <Shuffle className="size-3.5" aria-hidden="true" /> Next profile
           </button>
         </div>
 

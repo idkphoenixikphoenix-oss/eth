@@ -14,6 +14,7 @@ import {
 } from '../../db/schema'
 import { normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
+import { getAdminProfileById } from '@/lib/server/member-data'
 
 async function audit(actor: string, action: string, profileId: string | null, details: object) {
   await db.insert(ownerAuditLog).values({ actor, action, targetProfileId: profileId, details })
@@ -50,6 +51,12 @@ export const Route = createFileRoute('/api/admin')({
             },
             recent,
           })
+        }
+        if (query.get('action') === 'profile') {
+          const id = query.get('id') ?? ''
+          if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Invalid profile ID' }, 400)
+          const member = await getAdminProfileById(id)
+          return member ? json({ member }) : json({ error: 'Profile not found' }, 404)
         }
         if (query.get('action') !== 'members') return json({ error: 'Unknown action' }, 400)
 
@@ -130,6 +137,90 @@ export const Route = createFileRoute('/api/admin')({
           }
 
           const body = await request.json() as Record<string, unknown>
+          if (body.action === 'profile-update') {
+            const profileId = String(body.profileId ?? '')
+            const profile = body.profile as Record<string, unknown> | undefined
+            if (!/^[0-9a-f-]{36}$/i.test(profileId) || !profile) return json({ error: 'Invalid profile update' }, 400)
+            const displayName = String(profile.displayName ?? '').trim()
+            const bio = String(profile.bio ?? '')
+            const visibility = String(profile.visibility ?? '')
+            const accountState = String(profile.account ?? 'active')
+            const layout = String(profile.layout ?? 'default')
+            const accent = String(profile.accent ?? '#758DEB')
+            const volume = Number((profile.music as Record<string, unknown> | undefined)?.volume ?? 25)
+            if (!displayName || displayName.length > 80 || bio.length > 280) return json({ error: 'Name or bio is outside the allowed length.' }, 400)
+            if (!['public', 'unlisted', 'hidden', 'disabled', 'draft'].includes(visibility)) return json({ error: 'Invalid visibility.' }, 400)
+            if (!['active', 'suspended', 'disabled'].includes(accountState)) return json({ error: 'Invalid account state.' }, 400)
+            if (!['default', 'minimal', 'portfolio'].includes(layout)) return json({ error: 'Invalid profile layout.' }, 400)
+            if (!/^#[0-9a-f]{6}$/i.test(accent)) return json({ error: 'Invalid accent color.' }, 400)
+            if (!Number.isInteger(volume) || volume < 0 || volume > 100) return json({ error: 'Music volume must be between 0 and 100.' }, 400)
+
+            const links = Array.isArray(profile.links) ? profile.links.slice(0, 30) : []
+            const skills = Array.isArray(profile.skills) ? profile.skills.slice(0, 40).map(String).filter((value) => value.length <= 60) : []
+            const badges = Array.isArray(profile.badges) ? profile.badges.slice(0, 30).map(String).filter((value) => value.length <= 40) : []
+            const projectRows = Array.isArray(profile.projects) ? profile.projects.slice(0, 50) : []
+            const music = profile.music as Record<string, unknown> | undefined
+
+            await db.transaction(async (tx) => {
+              await tx.update(profiles).set({
+                displayName,
+                title: String(profile.title ?? '').slice(0, 100) || null,
+                bio,
+                status: String(profile.status ?? '').slice(0, 80) || null,
+                location: String(profile.location ?? '').slice(0, 100) || null,
+                accent,
+                layout,
+                backgroundUrl: String(profile.background ?? '').slice(0, 500) || null,
+                category: String(profile.category ?? '').slice(0, 80) || null,
+                skills,
+                badges,
+                featured: profile.featured === true,
+                visibility,
+                accountState,
+                musicEnabled: music?.enabled === true,
+                musicUrl: String(music?.src ?? '').slice(0, 500) || null,
+                musicVolume: volume,
+                updatedAt: new Date(),
+              }).where(eq(profiles.id, profileId))
+              await tx.delete(socialLinks).where(eq(socialLinks.profileId, profileId))
+              if (links.length) {
+                await tx.insert(socialLinks).values(links.map((item) => {
+                  const link = item as Record<string, unknown>
+                  return {
+                    id: crypto.randomUUID(), profileId,
+                    platform: String(link.platform ?? 'website').slice(0, 40),
+                    title: String(link.title ?? '').slice(0, 80),
+                    url: String(link.url ?? '').slice(0, 500),
+                    sortOrder: Number.isInteger(link.sortOrder) ? Number(link.sortOrder) : 0,
+                  }
+                }).filter((link) => link.title && /^https?:\/\//i.test(link.url)))
+              }
+              await tx.delete(projects).where(eq(projects.profileId, profileId))
+              if (projectRows.length) {
+                await tx.insert(projects).values(projectRows.map((item, index) => {
+                  const project = item as Record<string, unknown>
+                  return {
+                    id: crypto.randomUUID(), profileId,
+                    slug: String(project.slug ?? `project-${index + 1}`).slice(0, 80),
+                    title: String(project.title ?? '').slice(0, 100),
+                    summary: String(project.summary ?? '').slice(0, 500),
+                    category: String(project.category ?? 'Other').slice(0, 60),
+                    status: String(project.status ?? 'Active').slice(0, 40),
+                    technologies: Array.isArray(project.technologies) ? project.technologies.slice(0, 20).map(String) : [],
+                    imageUrl: String(project.image ?? '').slice(0, 500) || null,
+                    url: String(project.url ?? '').slice(0, 500) || null,
+                    repo: String(project.repo ?? '').slice(0, 500) || null,
+                    featured: project.featured === true,
+                    sortOrder: index,
+                  }
+                }).filter((project) => project.title))
+              }
+            })
+            await audit(actor, 'profile.update', profileId, { displayName, visibility, accountState })
+            const updated = await getAdminProfileById(profileId)
+            return json({ ok: true, member: updated })
+          }
+
           if (body.action === 'link' || body.action === 'resync') {
             const profileId = String(body.profileId ?? '')
             if (!/^[0-9a-f-]{36}$/i.test(profileId)) return json({ error: 'Invalid ETH profile' }, 400)

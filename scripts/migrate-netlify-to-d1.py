@@ -136,9 +136,9 @@ def main() -> None:
         f"SELECT '{table}' AS table_name, COUNT(*) AS row_count FROM \"{table}\";"
         for table in [name for name, *_ in TABLES] + ["global_music_assets"]
     )
-    print("\\nD1 destination row counts:")
+    print("\nD1 destination row counts:")
     run_d1(verification)
-    print("\\nSource rows copied (INSERT OR IGNORE; source remains untouched):")
+    print("\nSource rows copied (INSERT OR IGNORE; source remains untouched):")
     for table, count in copied.items():
         print(f"  {table}: {count}")
     print("R2 audio objects uploaded:", len(assets))

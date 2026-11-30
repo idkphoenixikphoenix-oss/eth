@@ -27,7 +27,7 @@ pnpm exec wrangler d1 execute eth-db --remote --file=migrations/0001_eth_d1.sql
 
 The existing application database is Netlify Database/PostgreSQL. The schema file is a D1 target schema, not proof that existing records have been copied. A data export from the live PostgreSQL database and access to the Cloudflare account are required to complete the copy. Keep the source database intact throughout migration.
 
-A guarded manual GitHub Action is provided at **Actions → Migrate Netlify PostgreSQL to Cloudflare D1 and R2**. Before running it, configure repository secrets `NETLIFY_DATABASE_URL`, `CLOUDFLARE_API_TOKEN` (D1 edit + R2 write permissions), and `CLOUDFLARE_ACCOUNT_ID`. The D1 database and R2 bucket must already exist, and the PostgreSQL delegated-admin migration should be applied if you want those grants copied. The workflow requires an explicit `YES` confirmation and uses insert-or-ignore semantics; it never deletes source records. It also uploads each legacy audio blob to R2 and prints source/destination table counts.
+A guarded manual GitHub Action is provided at **Actions → Migrate Netlify PostgreSQL to Cloudflare D1 and R2**. Before running it, configure repository secrets `NETLIFY_DB_URL`, `CLOUDFLARE_API_TOKEN` (D1 edit + R2 write permissions), and `CLOUDFLARE_ACCOUNT_ID`. The D1 database and R2 bucket must already exist, and the PostgreSQL delegated-admin migration should be applied if you want those grants copied. The workflow requires an explicit `YES` confirmation and uses insert-or-ignore semantics; it never deletes source records. It also uploads each legacy audio blob to R2 and prints source/destination table counts.
 
 Copy the following tables in dependency order, preserving IDs and foreign-key relationships:
 

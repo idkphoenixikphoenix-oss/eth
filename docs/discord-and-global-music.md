@@ -31,9 +31,9 @@ The current global music upload still stores bytes in the PostgreSQL table. Do n
 
 - `CF_ACCESS_TEAM_DOMAIN` — the Access team hostname, e.g. `team-name.cloudflareaccess.com`
 - `CF_ACCESS_AUD` — the Access application's exact audience tag
-- `ETH_OWNER_EMAILS` — comma-separated owner email allowlist
+- `ETH_OWNER_EMAILS` — comma-separated primary-owner email allowlist
 
-Create a Cloudflare Access application/policy that protects the owner interface and allows only the intended owners. The server independently validates the JWT signature against the Access JWKS, issuer, audience, expiration, and owner email allowlist. If Cloudflare Access settings are present but the token is missing or invalid, owner verification fails closed. The legacy Netlify Identity HS256 verifier remains only as a migration fallback when Cloudflare Access is not configured.
+Create a Cloudflare Access application/policy that protects the owner interface and allows only the intended owners. The server independently validates the JWT signature against the Access JWKS, issuer, audience, and expiration, then checks the email against the primary-owner allowlist or delegated-admin table. Primary owners can grant/revoke delegated admin access at `/owner/admins`; delegated admins cannot manage the allowlist. Cloudflare Access must still permit each delegated admin's email to reach the app. If Cloudflare Access settings are present but the token is missing or invalid, owner verification fails closed. The legacy Netlify Identity HS256 verifier remains only as a migration fallback when Cloudflare Access is not configured.
 
 Do not put secrets in `VITE_*` variables or commit them to the repository.
 
@@ -55,11 +55,13 @@ The ingest endpoint authenticates the shared bearer secret and checks the config
 
 - [ ] D1 database provisioned, schema converted, migrations applied, and existing records migrated
 - [ ] R2 bucket provisioned, audio objects migrated, and Worker binding configured
+- [ ] Apply the delegated-admin migration to the active PostgreSQL database before using `/owner/admins`
 - [ ] Cloudflare Access application and owner-only policy configured
 - [ ] `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, and `ETH_OWNER_EMAILS` configured
 - [ ] Discord bot secrets configured and privileged intents enabled
 - [ ] Gateway deployed to a persistent host and live presence verified
-- [ ] Owner profile editing and remaining preview-only owner screens completed
+- [x] Owner profile editing is database-backed (general, identity, appearance, links, projects, and profile music)
+- [ ] Remaining preview-only owner screens completed
 - [ ] Worker preview smoke-tested against real bindings
 - [ ] Lint, typecheck, tests, production build, and Wrangler dry run all pass
 

@@ -19,3 +19,11 @@ export const discordIdentities = pgTable('discord_identities', { profileId: uuid
 export const globalMusicSettings = pgTable('global_music_settings', { id: integer('id').primaryKey().default(1), enabled: boolean().notNull().default(false), assetKey: text('asset_key'), assetUrl: text('asset_url'), volume: integer().notNull().default(25), autoplay: boolean().notNull().default(false), updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(), updatedBy: text('updated_by') })
 export const globalMusicAssets = pgTable('global_music_assets', { id: text().primaryKey(), fileName: text('file_name').notNull(), contentType: text('content_type').notNull(), data: bytea().notNull(), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() })
 export const ownerAuditLog = pgTable('owner_audit_log', { id: uuid().primaryKey().defaultRandom(), actor: text().notNull(), action: text().notNull(), targetProfileId: uuid('target_profile_id').references(() => profiles.id, { onDelete: 'set null' }), details: jsonb().notNull().default(sql`'{}'::jsonb`), createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow() }, (t) => [index('owner_audit_log_created_idx').on(t.createdAt)])
+/** Delegated owner-panel access. Primary owners remain in ETH_OWNER_EMAILS. */
+export const delegatedAdmins = pgTable('delegated_admins', {
+  email: text().primaryKey(),
+  role: text().notNull().default('admin'),
+  permissions: jsonb().notNull().default(sql`'[]'::jsonb),
+  grantedBy: text('granted_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})

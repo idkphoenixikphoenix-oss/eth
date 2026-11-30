@@ -12,6 +12,75 @@ function decodeBase64Url(value: string) {
   )
 }
 
+type AccessJwk = JsonWebKey & { kid?: string; alg?: string; use?: string }
+let accessKeys: { expiresAt: number; keys: AccessJwk[] } | null = null
+
+async function verifyCloudflareAccessOwner(request: Request, ownerEmails: string[]) {
+  const teamDomain = env('CF_ACCESS_TEAM_DOMAIN')?.replace(/^https?:\\/\\//, '').replace(/\\/$/, '')
+  const audience = env('CF_ACCESS_AUD')
+  if (!teamDomain || !audience) return undefined
+
+  const token =
+    request.headers.get('cf-access-jwt-assertion') ??
+    request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '') ??
+    request.headers.get('cookie')?.match(/(?:^|;\\s*)CF_Authorization=([^;]+)/)?.[1]
+  if (!token) return null
+
+  try {
+    const [headerPart, payloadPart, signaturePart, extra] = token.split('.')
+    if (!headerPart || !payloadPart || !signaturePart || extra) return null
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(headerPart))) as { alg?: string; kid?: string }
+    if (header.alg !== 'RS256' || !header.kid) return null
+
+    if (!accessKeys || accessKeys.expiresAt <= Date.now()) {
+      const response = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`, { headers: { accept: 'application/json' } })
+      if (!response.ok) return null
+      const body = await response.json() as { keys?: AccessJwk[] }
+      if (!Array.isArray(body.keys)) return null
+      accessKeys = { keys: body.keys, expiresAt: Date.now() + 10 * 60 * 1000 }
+    }
+    const jwk = accessKeys.keys.find((key) => key.kid === header.kid && key.kty === 'RSA')
+    if (!jwk) return null
+
+    const key = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    )
+    const valid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      key,
+      decodeBase64Url(signaturePart),
+      new TextEncoder().encode(`${headerPart}.${payloadPart}`),
+    )
+    if (!valid) return null
+
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(payloadPart))) as {
+      exp?: number
+      nbf?: number
+      email?: string
+      iss?: string
+      aud?: string | string[]
+    }
+    const now = Date.now() / 1000
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
+    if (
+      !claims.exp || claims.exp <= now ||
+      (claims.nbf !== undefined && claims.nbf > now) ||
+      claims.iss !== `https://${teamDomain}` ||
+      !audiences.includes(audience) ||
+      !claims.email ||
+      !ownerEmails.includes(claims.email.toLowerCase())
+    ) return null
+
+    return claims.email.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
 export async function verifyOwner(request: Request) {
   const secret = env('NETLIFY_IDENTITY_JWT_SECRET')
   const ownerEmails = (env('ETH_OWNER_EMAILS') ?? '')

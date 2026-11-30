@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { env } from 'cloudflare:workers'
 import { count, desc, eq } from 'drizzle-orm'
 import { db } from '../../db'
 import {
@@ -94,12 +95,20 @@ export const Route = createFileRoute('/api/admin')({
             ) return json({ error: 'Use a supported audio file smaller than 15 MB' }, 400)
 
             const id = crypto.randomUUID()
+            const objectKey = `music/${id}`
+            const bucket = (env as unknown as { MUSIC_BUCKET?: {
+              put: (key: string, value: ReadableStream<Uint8Array>, options?: { httpMetadata?: { contentType?: string } }) => Promise<unknown>
+            } }).MUSIC_BUCKET
             await db.insert(globalMusicAssets).values({
               id,
               fileName: file.name.slice(0, 180),
               contentType: file.type,
-              data: Buffer.from(await file.arrayBuffer()),
+              objectKey: bucket ? objectKey : null,
+              data: bucket ? null : Buffer.from(await file.arrayBuffer()),
             })
+            if (bucket) {
+              await bucket.put(objectKey, file.stream(), { httpMetadata: { contentType: file.type } })
+            }
             await db.insert(globalMusicSettings)
               .values({ id: 1, assetKey: id, assetUrl: `/api/music/${id}`, enabled: true, updatedBy: actor })
               .onConflictDoUpdate({

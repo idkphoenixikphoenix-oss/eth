@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../../../db'
 import {
   discordIdentities,
@@ -28,7 +28,7 @@ export async function getPublicProfile(username: string): Promise<Member | null>
   const rows = await db
     .select()
     .from(profiles)
-    .where(eq(profiles.username, username.toLowerCase()))
+    .where(sql`lower(${profiles.username}) = ${username.toLowerCase()}`)
     .limit(1)
   const row = rows[0]
   if (!row || row.accountState !== 'active' || !['public', 'unlisted'].includes(row.visibility)) {

@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Bell, CheckCheck } from 'lucide-react'
+
+export const Route = createFileRoute('/notifications')({ component: NotificationsPage })
+
+type Notification = {
+  id: string
+  type: string
+  readAt: string | null
+  createdAt: string
+  actorUsername: string | null
+  actorName: string | null
+  profileUsername: string | null
+}
+
+function notificationText(item: Notification) {
+  const actor = item.actorName || (item.actorUsername ? '@' + item.actorUsername : 'A member')
+  if (item.type === 'new_follower') return actor + ' started following you.'
+  if (item.type === 'profile_updated') return actor + ' updated their profile.'
+  if (item.type === 'new_project') return actor + ' published a new project.'
+  return actor + ' sent you an update.'
+}
+
+function NotificationsPage() {
+  const [items, setItems] = useState<Notification[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    let active = true
+    fetch('/api/community/notifications', { cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json() as { notifications?: Notification[]; error?: string }
+        if (!response.ok) throw new Error(data.error || 'Could not load notifications.')
+        if (active) setItems(data.notifications ?? [])
+      })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load notifications.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  const markRead = async () => {
+    if (saving || !items.some(item => !item.readAt)) return
+    setSaving(true)
+    try {
+      const response = await fetch('/api/community/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read_all' }) })
+      const data = await response.json() as { error?: string }
+      if (!response.ok) throw new Error(data.error || 'Could not update notifications.')
+      setItems(current => current.map(item => ({ ...item, readAt: item.readAt || new Date().toISOString() })))
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update notifications.') }
+    finally { setSaving(false) }
+  }
+  const unread = items.filter(item => !item.readAt).length
+  return (
+    <main className="mx-auto min-h-[70vh] w-full max-w-3xl space-y-6 px-4 py-12 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-2">
+          <p className="font-mono text-[10px] uppercase tracking-[.2em] text-text-3">Community</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
+          <p className="text-sm text-text-3">{unread} unread · latest 50 updates</p>
+        </div>
+        <button type="button" disabled={!unread || saving} onClick={() => void markRead()} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-xs text-text-2 hover:text-foreground disabled:opacity-40">
+          <CheckCheck className="size-3.5" /> {saving ? 'Saving…' : 'Mark all read'}
+        </button>
+      </div>
+      {loading && <p className="text-sm text-text-3">Loading notifications…</p>}
+      {error && <p role="alert" className="rounded-lg border border-border p-4 text-sm text-text-2">{error} <Link to="/login" className="underline">Sign in</Link></p>}
+      {!loading && !error && items.length === 0 && <div className="rounded-xl border border-border p-8 text-center"><Bell className="mx-auto mb-3 size-6 text-text-3" /><p className="text-sm">You're all caught up.</p><p className="mt-1 text-xs text-text-3">New followers and profile activity will appear here.</p></div>}
+      <div className="space-y-2">
+        {items.map(item => <div key={item.id} className="flex items-start gap-3 rounded-lg border border-border p-4">
+          <span className={item.readAt ? 'mt-1.5 size-2 shrink-0 rounded-full bg-white/10' : 'mt-1.5 size-2 shrink-0 rounded-full bg-[#758DEB]'} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-foreground">{notificationText(item)}</p>
+            <p className="mt-1 font-mono text-[10px] text-text-3">{new Date(item.createdAt).toLocaleString()}</p>
+            {item.profileUsername && <Link to="/$username" params={{ username: item.profileUsername }} className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">View profile</Link>}
+          </div>
+        </div>)}
+      </div>
+    </main>
+  )
+}

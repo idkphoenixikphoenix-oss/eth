@@ -237,6 +237,14 @@ export const Route = createFileRoute('/api/member/profile')({
               ? Math.round(Math.max(250, Math.min(2000, Number(rawCustomization.entranceDuration)))) : 650,
             entranceDelay: Number.isFinite(Number(rawCustomization.entranceDelay))
               ? Math.round(Math.max(0, Math.min(1000, Number(rawCustomization.entranceDelay)))) : 0,
+            avatarShape: ["circle", "rounded", "square"].includes(String(rawCustomization.avatarShape))
+              ? String(rawCustomization.avatarShape) : "circle",
+            avatarFit: ["cover", "contain"].includes(String(rawCustomization.avatarFit))
+              ? String(rawCustomization.avatarFit) : "cover",
+            avatarZoom: Number.isFinite(Number(rawCustomization.avatarZoom))
+              ? Math.max(0.8, Math.min(1.4, Number(rawCustomization.avatarZoom))) : 1,
+            avatarBorder: rawCustomization.avatarBorder !== false,
+            avatarGlow: rawCustomization.avatarGlow === true,
           }
 
           const skills = Array.isArray(profile.skills)

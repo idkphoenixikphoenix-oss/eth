@@ -716,7 +716,7 @@ function Editor() {
                   <TextField
                     label="Discord server ID"
                     value={draft.customization?.discordServerId ?? ""}
-                    onChange={(value) => updateCustomization({ discordServerId: value.replace(/\\D/g, "").slice(0, 20) })}
+                    onChange={(value) => updateCustomization({ discordServerId: value.replace(/\D/g, "").slice(0, 20) })}
                   />
                   <p className="text-[10px] text-text-3">Find it by enabling Developer Mode, then right-clicking your server and choosing Copy Server ID. The widget must be publicly enabled by a server admin.</p>
                 </section>

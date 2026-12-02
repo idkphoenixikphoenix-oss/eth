@@ -544,7 +544,7 @@ function DefaultLayout({ m }: { m: Member }) {
         <div className="my-6 h-px bg-border" />
         <Reactions m={m} />
       </div>
-      {m.projects.length > 0 && (
+      {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section
             title="Projects"
@@ -607,7 +607,7 @@ function MinimalLayout({ m }: { m: Member }) {
         <Links m={m} variant={m.customization?.linkStyle ?? 'list'} />
         <DiscordServerWidget m={m} />
       </div>
-      {m.projects.length > 0 && (
+      {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section title="Projects">
             <ul className="divide-y divide-white/[0.05]">

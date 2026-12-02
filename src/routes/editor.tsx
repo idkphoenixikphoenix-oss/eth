@@ -787,7 +787,7 @@ function Editor() {
                   <ToolButton label="Volume 75%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.75})} />
                   <ToolButton label="Volume 100%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:1})} />
                   <ToolButton label="Disable music" onClick={()=>set("music",{enabled:false,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} />
-                  <ToolButton label="Enable music" onClick={()=>set("music",{enabled:true,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} />
+                  <ToolButton label="Enable music" onClick={()=>set("music",{enabled:true,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} /><ToolButton label="Reset volume to 25%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.25})} /><ToolButton label="Copy music settings" onClick={()=>void copyValue(JSON.stringify({enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:draft.music?.volume??0.25},null,2))} />
                 </div>
               </EditorPanel>}
 

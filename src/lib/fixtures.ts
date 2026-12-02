@@ -67,6 +67,14 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   cursorTrail: false,
   effect: "none",
   entrance: "fade",
+  cursorSize: 1,
+  cursorColor: "#FFFFFF",
+  cursorTrailStyle: "dots",
+  cursorTrailDensity: 2,
+  effectIntensity: 0.35,
+  effectColor: "#FFFFFF",
+  entranceDuration: 650,
+  entranceDelay: 0,
 };
 
 export type Member = {

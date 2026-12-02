@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 const nav = [
   { to: '/members', label: 'Members' },
   { to: '/discover', label: 'Discover' },
+  { to: '/toolkit', label: 'Toolkit' },
 ] as const
 
 const discordInvite = 'https://discord.gg/Zgfnu3j4h'

@@ -153,7 +153,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
   const center = align === 'center'
   return (
     <div className={cn('flex flex-col', center ? 'items-center text-center' : 'items-start text-left')}>
-      <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="xl" ring />
+      <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="xl" ring shape={m.customization?.avatarShape} fit={m.customization?.avatarFit} zoom={m.customization?.avatarZoom} border={m.customization?.avatarBorder} glow={m.customization?.avatarGlow} />
       <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">{m.displayName}</h1>
       <p className="mt-0.5 font-mono text-xs text-text-3">@{m.username}</p>
       {m.discord && <div className={cn('mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text-3', center && 'justify-center')}>
@@ -584,7 +584,7 @@ function MinimalLayout({ m }: { m: Member }) {
   return (
     <div className="eth-rise mx-auto w-full max-w-sm px-4 pt-16 pb-16">
       <div className="flex items-center gap-4">
-        <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="lg" />
+        <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="lg" shape={m.customization?.avatarShape} fit={m.customization?.avatarFit} zoom={m.customization?.avatarZoom} border={m.customization?.avatarBorder} glow={m.customization?.avatarGlow} />
         <div>
           <h1 className="text-lg font-semibold tracking-tight">{m.displayName}</h1>
           <p className="font-mono text-xs text-text-3">@{m.username}</p>

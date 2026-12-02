@@ -462,7 +462,22 @@ function Editor() {
 
               {activeCategory === "skills" && <EditorPanel title="Skills & interests" description="Manage the tags that describe what you do. Separate items with commas.">
                 <TextField label="Skills" value={draft.skills.join(", ")} onChange={(value) => set("skills", value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 40))} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Sort A–Z" onClick={() => set("skills", [...draft.skills].sort((a,b) => a.localeCompare(b)))} /><ToolButton label="Remove duplicates" onClick={() => set("skills", [...new Map(draft.skills.map((skill) => [skill.toLowerCase(), skill] as const)).values()])} /><ToolButton label="Trim all tags" onClick={() => set("skills", draft.skills.map((skill) => skill.trim()).filter(Boolean))} /><ToolButton label="Clear all skills" onClick={() => set("skills", [])} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Sort A–Z" onClick={() => set("skills", [...draft.skills].sort((a,b) => a.localeCompare(b)))} />
+                  <ToolButton label="Sort Z–A" onClick={() => set("skills", [...draft.skills].sort((a,b) => b.localeCompare(a)))} />
+                  <ToolButton label="Remove duplicates" onClick={() => set("skills", [...new Map(draft.skills.map((skill) => [skill.toLowerCase(), skill] as const)).values()])} />
+                  <ToolButton label="Trim all tags" onClick={() => set("skills", draft.skills.map((skill) => skill.trim()).filter(Boolean))} />
+                  <ToolButton label="Title Case" onClick={() => set("skills", draft.skills.map((skill) => skill.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())))} />
+                  <ToolButton label="lowercase" onClick={() => set("skills", draft.skills.map((skill) => skill.toLowerCase()))} />
+                  <ToolButton label="UPPERCASE" onClick={() => set("skills", draft.skills.map((skill) => skill.toUpperCase()))} />
+                  <ToolButton label="Remove short tags" onClick={() => set("skills", draft.skills.filter((skill) => skill.trim().length >= 3))} />
+                  <ToolButton label="Limit to 30 chars" onClick={() => set("skills", draft.skills.map((skill) => skill.slice(0, 30)))} />
+                  <ToolButton label="Remove empty tags" onClick={() => set("skills", draft.skills.filter((skill) => skill.trim()))} />
+                  <ToolButton label="Reverse order" onClick={() => set("skills", [...draft.skills].reverse())} />
+                  <ToolButton label="Copy as list" onClick={() => void copyValue(draft.skills.map((skill) => "• " + skill).join("\n"))} />
+                  <ToolButton label="Copy hashtags" onClick={() => void copyValue(draft.skills.map((skill) => "#" + skill.replace(/\s+/g, "")).join(" "))} />
+                  <ToolButton label="Clear all skills" onClick={() => set("skills", [])} />
+                </div>
                 <div className="rounded-lg border border-border p-3"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-medium uppercase tracking-wider text-text-3">Your skill tags</span><span className="font-mono text-[10px] text-text-3">{draft.skills.length}/40</span></div><div className="flex flex-wrap gap-1.5">{draft.skills.map((skill, index) => <button key={skill + index} type="button" onClick={() => set("skills", draft.skills.filter((_, itemIndex) => itemIndex !== index))} title="Remove skill" className="rounded-full border border-border px-2.5 py-1 text-[10px] text-text-2 hover:border-rose-400/40 hover:text-rose-200">{skill} ×</button>)}</div></div>
               </EditorPanel>}
 

@@ -57,6 +57,11 @@ export type ProfileCustomization = {
   effectColor?: string;
   entranceDuration?: number;
   entranceDelay?: number;
+  avatarShape?: "circle" | "rounded" | "square";
+  avatarFit?: "cover" | "contain";
+  avatarZoom?: number;
+  avatarBorder?: boolean;
+  avatarGlow?: boolean;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {

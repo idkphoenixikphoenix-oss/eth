@@ -658,7 +658,19 @@ function Editor() {
                 <TextField label="Direct audio URL" value={draft.music?.src??""} onChange={(value)=>set("music",{enabled:draft.music?.enabled??false,src:value||null,volume:draft.music?.volume??0.25})} />
                 {draft.music?.src && <div className="rounded-lg border border-border p-3"><p className="mb-2 text-xs font-medium text-text-2">Track preview</p><audio controls preload="none" src={draft.music.src} className="h-9 w-full"/></div>}
                 <div className="space-y-2 rounded-lg border border-border p-3"><div className="flex justify-between text-xs"><span className="text-text-2">Default playback level</span><span className="font-mono text-foreground">{Math.round((draft.music?.volume??0.25)*100)}%</span></div><input type="range" min="0" max="100" value={Math.round((draft.music?.volume??0.25)*100)} onChange={(event)=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:Number(event.target.value)/100})} className="w-full accent-[#758DEB]"/><div className="flex justify-between text-[10px] text-text-3"><span>Silent</span><span>Full</span></div></div>
-                <ToolButton label="Remove track" onClick={()=>set("music",{enabled:false,src:null,volume:draft.music?.volume??0.25})} />
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Remove track" onClick={()=>set("music",{enabled:false,src:null,volume:draft.music?.volume??0.25})} />
+                  <ToolButton label="Copy track URL" onClick={()=>void copyValue(draft.music?.src??"")} />
+                  <ToolButton label="Open audio source" onClick={()=>{if(draft.music?.src)window.open(draft.music.src,"_blank","noopener,noreferrer");}} />
+                  <ToolButton label="Mute" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0})} />
+                  <ToolButton label="Volume 15%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.15})} />
+                  <ToolButton label="Volume 25%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.25})} />
+                  <ToolButton label="Volume 50%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.5})} />
+                  <ToolButton label="Volume 75%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:0.75})} />
+                  <ToolButton label="Volume 100%" onClick={()=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:1})} />
+                  <ToolButton label="Disable music" onClick={()=>set("music",{enabled:false,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} />
+                  <ToolButton label="Enable music" onClick={()=>set("music",{enabled:true,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "sounds" && <EditorPanel title="Sound design" description="Customize the tiny interaction sounds visitors hear when using your profile.">

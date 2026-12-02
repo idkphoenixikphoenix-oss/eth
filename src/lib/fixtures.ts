@@ -47,6 +47,8 @@ export type ProfileCustomization = {
   cursorTrail: boolean;
   effect: "none" | "glow" | "scanlines" | "grain";
   entrance: "none" | "fade" | "rise" | "glitch";
+  discordServerId?: string;
+  discordWidgetEnabled?: boolean;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {

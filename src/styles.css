@@ -846,3 +846,67 @@ html[data-eth-profile-effects="false"] .profile-effect-glow::before,
 html[data-eth-profile-effects="false"] .profile-effect-scanlines::before,
 html[data-eth-profile-effects="false"] .profile-effect-grain::before,
 html[data-eth-profile-effects="false"] .profile-customized.profile-effect-none::before { display: none !important; }
+
+/* Per-profile controls exposed in the editor. */
+.profile-cursor-trail span,
+.profile-cursor-trail i {
+  border-color: var(--profile-cursor-color, rgba(255,255,255,.7));
+}
+.profile-cursor-trail span:first-child {
+  width: calc(8px * var(--profile-cursor-size, 1));
+  height: calc(8px * var(--profile-cursor-size, 1));
+  opacity: calc(.22 * var(--profile-cursor-trail-density, 2) / 2);
+}
+.profile-cursor-trail span:nth-child(2) {
+  width: calc(5px * var(--profile-cursor-size, 1));
+  height: calc(5px * var(--profile-cursor-size, 1));
+  opacity: calc(.42 * var(--profile-cursor-trail-density, 2) / 2);
+}
+.profile-cursor-trail i {
+  width: calc(3px * var(--profile-cursor-size, 1));
+  height: calc(3px * var(--profile-cursor-size, 1));
+  background: var(--profile-cursor-color, #fff);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--profile-cursor-color, #fff) 65%, transparent);
+}
+.profile-cursor-glow .profile-cursor-trail i {
+  width: calc(9px * var(--profile-cursor-size, 1));
+  height: calc(9px * var(--profile-cursor-size, 1));
+  border-color: var(--profile-cursor-color, #fff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--profile-cursor-color, #fff) 55%, transparent), 0 0 24px color-mix(in srgb, var(--profile-cursor-color, #fff) 22%, transparent);
+}
+[data-cursor-trail-style="ring"] .profile-cursor-trail span:first-child {
+  width: calc(18px * var(--profile-cursor-size, 1));
+  height: calc(18px * var(--profile-cursor-size, 1));
+  opacity: .75;
+}
+[data-cursor-trail-style="ring"] .profile-cursor-trail span:nth-child(2) { display: none; }
+[data-cursor-trail-style="ring"] .profile-cursor-trail i {
+  width: calc(4px * var(--profile-cursor-size, 1));
+  height: calc(4px * var(--profile-cursor-size, 1));
+}
+[data-cursor-trail-style="spark"] .profile-cursor-trail span:first-child {
+  width: calc(12px * var(--profile-cursor-size, 1));
+  height: calc(12px * var(--profile-cursor-size, 1));
+  border-style: dashed;
+}
+[data-cursor-trail-style="spark"] .profile-cursor-trail span:nth-child(2) {
+  width: calc(6px * var(--profile-cursor-size, 1));
+  height: calc(6px * var(--profile-cursor-size, 1));
+}
+.profile-effect-glow::before {
+  opacity: var(--profile-effect-intensity, .35);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--profile-effect-color, #fff) 30%, transparent), transparent 58%);
+}
+.profile-effect-scanlines::before {
+  opacity: calc(var(--profile-effect-intensity, .35) * .38);
+}
+.profile-effect-grain::before {
+  opacity: calc(var(--profile-effect-intensity, .35) * .32);
+}
+.profile-entrance-fade,
+.profile-entrance-rise,
+.profile-entrance-glitch {
+  animation-duration: var(--profile-entrance-duration, 650ms);
+  animation-delay: var(--profile-entrance-delay, 0ms);
+}
+

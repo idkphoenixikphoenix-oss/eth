@@ -215,6 +215,30 @@ function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {
   )
 }
 
+
+function DiscordServerWidget({ m }: { m: Member }) {
+  const id = m.customization?.discordServerId ?? ''
+  if (m.customization?.discordWidgetEnabled !== true || !/^[0-9]{17,20}$/.test(id)) return null
+  return (
+    <section className="mt-6 overflow-hidden rounded-xl border border-border bg-[#111214] p-3">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Community server</h2>
+        <span className="font-mono text-[10px] text-text-3">Discord</span>
+      </div>
+      <iframe
+        title={`Discord server for ${m.displayName}`}
+        src={`https://discord.com/widget?id=${id}&theme=dark`}
+        width="100%"
+        height="350"
+        allow="clipboard-write"
+        sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
+        className="w-full rounded-lg"
+        loading="lazy"
+      />
+    </section>
+  )
+}
+
 function Reactions({ m }: { m: Member }) {
   const [mine, setMine] = useState<'like' | 'dislike' | null>(null)
   const [stats, setStats] = useState(m.stats)
@@ -494,6 +518,7 @@ function DefaultLayout({ m }: { m: Member }) {
         <p className="mx-auto mt-5 max-w-sm text-center text-sm leading-relaxed text-text-2">{m.bio}</p>
         <div className="mt-6">
           <Links m={m} variant="icons" />
+          <DiscordServerWidget m={m} />
         </div>
         <div className="my-6 h-px bg-border" />
         <Reactions m={m} />
@@ -528,6 +553,7 @@ function PortfolioLayout({ m }: { m: Member }) {
         <Identity m={m} align="left" />
         <p className="text-sm leading-relaxed text-text-2">{m.bio}</p>
         <Links m={m} variant="list" />
+        <DiscordServerWidget m={m} />
         <Skills m={m} />
         <Meta m={m} />
         <div className="h-px bg-border" />

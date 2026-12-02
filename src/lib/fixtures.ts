@@ -62,6 +62,16 @@ export type ProfileCustomization = {
   avatarZoom?: number;
   avatarBorder?: boolean;
   avatarGlow?: boolean;
+  bannerFit?: "cover" | "contain";
+  bannerPositionX?: number;
+  bannerPositionY?: number;
+  bannerBrightness?: number;
+  bannerBlur?: number;
+  backgroundFit?: "cover" | "contain";
+  backgroundPositionX?: number;
+  backgroundPositionY?: number;
+  backgroundBrightness?: number;
+  backgroundBlur?: number;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
@@ -85,6 +95,16 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   avatarZoom: 1,
   avatarBorder: true,
   avatarGlow: false,
+  bannerFit: "cover",
+  bannerPositionX: 50,
+  bannerPositionY: 50,
+  bannerBrightness: 32,
+  bannerBlur: 2,
+  backgroundFit: "cover",
+  backgroundPositionX: 50,
+  backgroundPositionY: 50,
+  backgroundBrightness: 32,
+  backgroundBlur: 2,
 };
 
 export type Member = {

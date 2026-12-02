@@ -129,6 +129,32 @@ export const Route = createFileRoute('/api/member/profile')({
           }
 
           const db = database()
+          const previous = await db.prepare(
+            'SELECT username, display_name, title, bio, status, accent, avatar_url, banner_url, background_url FROM eth_profiles WHERE id = ? LIMIT 1'
+          ).bind(profileId).first<{
+            username: string; display_name: string; title: string | null; bio: string;
+            status: string | null; accent: string; avatar_url: string | null;
+            banner_url: string | null; background_url: string | null;
+          }>()
+          const existingProjectCount = await db.prepare(
+            'SELECT COUNT(*) AS total FROM eth_projects WHERE profile_id = ?'
+          ).bind(profileId).first<{ total: number }>()
+          const meaningfulProfileChange = !!previous && (
+            previous.username !== username ||
+            previous.display_name !== displayName ||
+            (previous.title ?? '') !== String(profile.title ?? '') ||
+            previous.bio !== bio ||
+            (previous.status ?? '') !== String(profile.status ?? '') ||
+            previous.accent !== accent ||
+            (previous.avatar_url ?? '') !== (safeAsset(profile.avatarUrl) ?? '') ||
+            (previous.banner_url ?? '') !== (safeAsset(profile.bannerUrl) ?? '') ||
+            (previous.background_url ?? '') !== (safeAsset(profile.background) ?? '')
+          )
+          const validProjectCount = projects.filter((item) => {
+            if (!item || typeof item !== 'object') return false
+            return Boolean(String((item as Record<string, unknown>).title ?? '').trim())
+          }).length
+          const addedProjects = validProjectCount > (existingProjectCount?.total ?? 0)
           const usernameOwner = await db.prepare(
             'SELECT id FROM eth_profiles WHERE lower(username) = ? AND id != ? LIMIT 1'
           ).bind(username, profileId).first<{ id: string }>()
@@ -270,6 +296,21 @@ export const Route = createFileRoute('/api/member/profile')({
               safeWeb(project.repo),
               index,
             ))
+          }
+
+          if (meaningfulProfileChange) {
+            statements.push(db.prepare(`
+              INSERT INTO eth_notifications (id, recipient_id, actor_id, type, profile_id)
+              SELECT lower(hex(randomblob(16))), f.follower_id, ?, 'profile_updated', ?
+              FROM eth_profile_follows f WHERE f.profile_id = ?
+            `).bind(account.id, profileId, profileId))
+          }
+          if (addedProjects) {
+            statements.push(db.prepare(`
+              INSERT INTO eth_notifications (id, recipient_id, actor_id, type, profile_id)
+              SELECT lower(hex(randomblob(16))), f.follower_id, ?, 'new_project', ?
+              FROM eth_profile_follows f WHERE f.profile_id = ?
+            `).bind(account.id, profileId, profileId))
           }
 
           await db.batch(statements)

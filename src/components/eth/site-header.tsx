@@ -16,11 +16,16 @@ function NotificationsLink({ mobile = false }: { mobile?: boolean }) {
   const [unread, setUnread] = useState(0)
   useEffect(() => {
     let active = true
+    const read = () => setUnread(0)
+    window.addEventListener('eth:notifications-read', read)
     fetch('/api/community/notifications', { cache: 'no-store' })
       .then(async response => response.ok ? await response.json() as { unreadCount?: number } : null)
       .then(data => { if (active && data) setUnread(data.unreadCount ?? 0) })
       .catch(() => undefined)
-    return () => { active = false }
+    return () => {
+      active = false
+      window.removeEventListener('eth:notifications-read', read)
+    }
   }, [])
   return (
     <Link to="/notifications" className={mobile ? "inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground" : "relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"}>

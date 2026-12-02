@@ -49,6 +49,28 @@ function safeWeb(value: unknown): string | null {
   }
 }
 
+function socialUrl(platform: string, value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const raw = value.trim()
+  if (!raw || raw.length > 500) return null
+  const direct = safeWeb(raw)
+  if (direct) return direct
+  const handle = raw.replace(/^@/, '')
+  if (!/^[a-zA-Z0-9._-]{1,100}$/.test(handle)) return null
+  const urls: Record<string, string> = {
+    github: `https://github.com/${handle}`,
+    youtube: `https://www.youtube.com/@${handle}`,
+    twitch: `https://www.twitch.tv/${handle}`,
+    x: `https://x.com/${handle}`,
+    instagram: `https://www.instagram.com/${handle}`,
+    tiktok: `https://www.tiktok.com/@${handle}`,
+    soundcloud: `https://soundcloud.com/${handle}`,
+  }
+  if (platform === 'discord' && /^[a-zA-Z0-9-]{2,32}$/.test(raw)) return `https://discord.gg/${raw}`
+  if (platform === 'roblox' && /^[0-9]{5,25}$/.test(raw)) return `https://www.roblox.com/users/${raw}/profile`
+  return urls[platform] ?? null
+}
+
 const reserved = new Set([
   'owner', 'admin', 'api', 'login', 'invite', 'discover', 'members',
   'account', 'settings', 'terms', 'privacy', 'assets', 'support', '404', 'img',
@@ -246,8 +268,9 @@ export const Route = createFileRoute('/api/member/profile')({
             if (!item || typeof item !== 'object') continue
             const link = item as Record<string, unknown>
             const title = String(link.title ?? '').trim().slice(0, 80)
-            const url = safeWeb(link.url)
             const platform = String(link.platform ?? 'website').trim().toLowerCase()
+            const url = socialUrl(platform, link.url)
+            const platformUnused = platform
             const allowedPlatforms = new Set(['website', 'discord', 'github', 'youtube', 'twitch', 'roblox', 'x', 'instagram', 'tiktok', 'spotify', 'soundcloud'])
             if (!title || !url || !allowedPlatforms.has(platform)) continue
             statements.push(db.prepare(`

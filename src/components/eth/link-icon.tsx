@@ -4,17 +4,18 @@ import {
 } from 'lucide-react'
 
 const map: Record<string, LucideIcon> = {
-  GitHub: CodeXml,
-  Roblox: Gamepad2,
-  Discord: MessageCircle,
-  YouTube: MonitorPlay,
-  Twitch: Radio,
-  Instagram: Camera,
-  X: AtSign,
-  TikTok: Clapperboard,
-  Spotify: Music2,
-  SoundCloud: AudioLines,
-  Bluesky: Cloud,
+  github: CodeXml, GitHub: CodeXml,
+  roblox: Gamepad2, Roblox: Gamepad2,
+  discord: MessageCircle, Discord: MessageCircle,
+  youtube: MonitorPlay, YouTube: MonitorPlay,
+  twitch: Radio, Twitch: Radio,
+  instagram: Camera, Instagram: Camera,
+  x: AtSign, X: AtSign,
+  tiktok: Clapperboard, TikTok: Clapperboard,
+  spotify: Music2, Spotify: Music2,
+  soundcloud: AudioLines, SoundCloud: AudioLines,
+  bluesky: Cloud, Bluesky: Cloud,
+  email: AtSign,
 }
 
 export function LinkIcon({ platform, className }: { platform: string; className?: string }) {

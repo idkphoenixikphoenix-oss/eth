@@ -66,6 +66,7 @@ function socialUrl(platform: string, value: unknown): string | null {
     tiktok: `https://www.tiktok.com/@${handle}`,
     soundcloud: `https://soundcloud.com/${handle}`,
   }
+  if (platform === 'discord' && /^(?:discord\\.gg|discord\\.com\\/invite)\\/[a-zA-Z0-9-]{2,32}$/i.test(raw)) return `https://discord.gg/${raw.split('/').pop()}`
   if (platform === 'discord' && /^[a-zA-Z0-9-]{2,32}$/.test(raw)) return `https://discord.gg/${raw}`
   if (platform === 'roblox' && /^[0-9]{5,25}$/.test(raw)) return `https://www.roblox.com/users/${raw}/profile`
   return urls[platform] ?? null
@@ -270,7 +271,6 @@ export const Route = createFileRoute('/api/member/profile')({
             const title = String(link.title ?? '').trim().slice(0, 80)
             const platform = String(link.platform ?? 'website').trim().toLowerCase()
             const url = socialUrl(platform, link.url)
-            const platformUnused = platform
             const allowedPlatforms = new Set(['website', 'discord', 'github', 'youtube', 'twitch', 'roblox', 'x', 'instagram', 'tiktok', 'spotify', 'soundcloud'])
             if (!title || !url || !allowedPlatforms.has(platform)) continue
             statements.push(db.prepare(`

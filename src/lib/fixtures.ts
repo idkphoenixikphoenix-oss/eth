@@ -49,6 +49,14 @@ export type ProfileCustomization = {
   entrance: "none" | "fade" | "rise" | "glitch";
   discordServerId?: string;
   discordWidgetEnabled?: boolean;
+  cursorSize?: number;
+  cursorColor?: string;
+  cursorTrailStyle?: "dots" | "ring" | "spark";
+  cursorTrailDensity?: number;
+  effectIntensity?: number;
+  effectColor?: string;
+  entranceDuration?: number;
+  entranceDelay?: number;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {

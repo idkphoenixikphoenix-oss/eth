@@ -73,6 +73,15 @@ function colorRgb(hex: string) {
 function rgbHex(r: number, g: number, b: number) {
   return "#" + [r, g, b].map((part) => Math.max(0, Math.min(255, Math.round(part))).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
+function hslHex(h: number, s: number, l: number) {
+  const saturation = s / 100, lightness = l / 100;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = lightness - chroma / 2;
+  const sector = Math.floor(h / 60) % 6;
+  const rgb = sector === 0 ? [chroma, x, 0] : sector === 1 ? [x, chroma, 0] : sector === 2 ? [0, chroma, x] : sector === 3 ? [0, x, chroma] : sector === 4 ? [x, 0, chroma] : [chroma, 0, x];
+  return rgbHex((rgb[0] + m) * 255, (rgb[1] + m) * 255, (rgb[2] + m) * 255);
+}
 function shiftColor(hex: string, amount: number) {
   const { r, g, b } = colorRgb(hex);
   return rgbHex(r + (amount > 0 ? (255 - r) * amount : r * amount), g + (amount > 0 ? (255 - g) * amount : g * amount), b + (amount > 0 ? (255 - b) * amount : b * amount));
@@ -553,7 +562,7 @@ function Editor() {
                   <ToolButton label="Copy HSL" onClick={() => { const {h,s,l}=colorHsl(draft.accent); void copyValue(`hsl(${h}, ${s}%, ${l}%)`); }} />
                   <ToolButton label="Invert color" onClick={() => { const {r,g,b}=colorRgb(draft.accent); set("accent",rgbHex(255-r,255-g,255-b)); }} />
                   <ToolButton label="Grayscale" onClick={() => { const {r,g,b}=colorRgb(draft.accent); const v=0.299*r+0.587*g+0.114*b; set("accent",rgbHex(v,v,v)); }} />
-                  <ToolButton label="Complementary" onClick={() => { const {r,g,b}=colorRgb(draft.accent); set("accent",rgbHex(255-r,255-g,255-b)); }} />
+                  <ToolButton label="Complementary" onClick={() => { const {h,s,l}=colorHsl(draft.accent); set("accent",hslHex((h+180)%360,s,l)); }} />
                   <ToolButton label="Lighter 15%" onClick={() => set("accent",shiftColor(draft.accent,0.15))} />
                   <ToolButton label="Lighter 30%" onClick={() => set("accent",shiftColor(draft.accent,0.3))} />
                   <ToolButton label="Darker 15%" onClick={() => set("accent",shiftColor(draft.accent,-0.15))} />

@@ -39,6 +39,14 @@ const editorGroups = [
   ] },
 ] as const;
 type EditorCategory = (typeof editorGroups)[number]["items"][number][0];
+const editorCategoryLabels: Record<EditorCategory, string> = {
+  identity: "Identity", avatar: "Avatar", banner: "Banner", bio: "About me",
+  status: "Status", skills: "Skills", privacy: "Privacy", layout: "Layout",
+  accent: "Colors", background: "Background", links: "Social links",
+  projects: "Projects", community: "Community", music: "Music",
+  sounds: "Sound design", cursor: "Cursor", effects: "Visual effects",
+  animation: "Animation", preview: "Preview", backup: "Backup & tools",
+};
 const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: "default", label: "Default", hint: "Centered identity" },
   { id: "portfolio", label: "Portfolio", hint: "Work up front" },
@@ -255,7 +263,7 @@ function Editor() {
           <h1 className="mt-1 text-lg font-semibold tracking-tight">
             {draft.displayName} <span className="font-mono text-sm font-normal text-text-3">@{draft.username}</span>
           </h1>
-          <p className="mt-1 text-[11px] text-text-3">Profile studio <span className="mx-1.5">/</span> {editorGroups.flatMap((group) => group.items).find(([id]) => id === activeCategory)?.[1]}</p>
+          <p className="mt-1 text-[11px] text-text-3">Profile studio <span className="mx-1.5">/</span> {editorCategoryLabels[activeCategory]}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={cn("text-xs", dirty ? "text-[#e3b98a]" : "text-text-3")} aria-live="polite">{dirty ? "Unsaved changes" : "All changes saved"}</span>

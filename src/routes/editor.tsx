@@ -6,7 +6,6 @@ import {
   Monitor,
   Plus,
   Smartphone,
-  Trash2,
 } from "lucide-react";
 import { ProfileBackdrop, ProfileView } from "@/components/eth/profile";
 import {
@@ -14,6 +13,7 @@ import {
   type Member,
   type ProfileCustomization,
   type ProfileLayout,
+  type Project,
   type Visibility,
 } from "@/lib/fixtures";
 import { cdn } from "@/lib/img";
@@ -317,7 +317,7 @@ function Editor() {
 
               {activeCategory === "skills" && <EditorPanel title="Skills & interests" description="Manage the tags that describe what you do. Separate items with commas.">
                 <TextField label="Skills" value={draft.skills.join(", ")} onChange={(value) => set("skills", value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 40))} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Sort A–Z" onClick={() => set("skills", [...draft.skills].sort((a,b) => a.localeCompare(b)))} /><ToolButton label="Remove duplicates" onClick={() => set("skills", [...new Map(draft.skills.map((skill) => [skill.toLowerCase(), skill])).values()])} /><ToolButton label="Trim all tags" onClick={() => set("skills", draft.skills.map((skill) => skill.trim()).filter(Boolean))} /><ToolButton label="Clear all skills" onClick={() => set("skills", [])} /></div>
+                <div className="flex flex-wrap gap-2"><ToolButton label="Sort A–Z" onClick={() => set("skills", [...draft.skills].sort((a,b) => a.localeCompare(b)))} /><ToolButton label="Remove duplicates" onClick={() => set("skills", [...new Map(draft.skills.map((skill) => [skill.toLowerCase(), skill] as const)).values()])} /><ToolButton label="Trim all tags" onClick={() => set("skills", draft.skills.map((skill) => skill.trim()).filter(Boolean))} /><ToolButton label="Clear all skills" onClick={() => set("skills", [])} /></div>
                 <div className="rounded-lg border border-border p-3"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-medium uppercase tracking-wider text-text-3">Your skill tags</span><span className="font-mono text-[10px] text-text-3">{draft.skills.length}/40</span></div><div className="flex flex-wrap gap-1.5">{draft.skills.map((skill, index) => <button key={skill + index} type="button" onClick={() => set("skills", draft.skills.filter((_, itemIndex) => itemIndex !== index))} title="Remove skill" className="rounded-full border border-border px-2.5 py-1 text-[10px] text-text-2 hover:border-rose-400/40 hover:text-rose-200">{skill} ×</button>)}</div></div>
               </EditorPanel>}
 

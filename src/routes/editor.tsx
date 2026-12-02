@@ -737,6 +737,12 @@ function Editor() {
                   <ToolButton label="Enable widget" onClick={()=>updateCustomization({discordWidgetEnabled:true})} />
                   <ToolButton label="Disable widget" onClick={()=>updateCustomization({discordWidgetEnabled:false})} />
                   <ToolButton label="Copy setup steps" onClick={()=>void copyValue("Discord → User Settings → Advanced → Developer Mode. Right-click your server → Copy Server ID. Then open Server Settings → Widget and enable Server Widget.")} />
+                  <ToolButton label="Compact widget" onClick={()=>updateCustomization({discordWidgetHeight:250})} />
+                  <ToolButton label="Standard widget" onClick={()=>updateCustomization({discordWidgetHeight:350})} />
+                  <ToolButton label="Tall widget" onClick={()=>updateCustomization({discordWidgetHeight:450})} />
+                  <ToolButton label="Dark theme" onClick={()=>updateCustomization({discordWidgetTheme:"dark"})} />
+                  <ToolButton label="Light theme" onClick={()=>updateCustomization({discordWidgetTheme:"light"})} />
+                  <ToolButton label="Reset widget settings" onClick={()=>updateCustomization({discordWidgetTheme:"dark",discordWidgetHeight:350,discordWidgetEnabled:false,showDiscordWidget:true})} />
                 </div>
                 <p className="text-[10px] text-text-3">{draft.customization?.discordServerId?.length===17||draft.customization?.discordServerId?.length===18||draft.customization?.discordServerId?.length===19||draft.customization?.discordServerId?.length===20?"Server ID length looks valid.":"A Discord server ID is 17–20 digits."}</p>
               </EditorPanel>}

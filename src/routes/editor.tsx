@@ -470,7 +470,20 @@ function Editor() {
                 <div className="flex flex-wrap gap-2">{["Building something", "Available", "Busy", "Away", "Creating", "Do not disturb"].map((value) => <ToolButton key={value} label={value} onClick={() => set("status", value)} />)}</div>
                 <TextField label="Location" value={draft.location ?? ""} onChange={(value) => set("location", value.slice(0, 60) || undefined)} />
                 <TextField label="Profile category" value={draft.category} onChange={(value) => set("category", value.slice(0, 40))} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Clear status" onClick={() => set("status", undefined)} /><ToolButton label="Clear location" onClick={() => set("location", undefined)} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Clear status" onClick={() => set("status", undefined)} />
+                  <ToolButton label="Clear location" onClick={() => set("location", undefined)} />
+                  <ToolButton label="Copy status" onClick={() => void copyValue(draft.status ?? "")} />
+                  <ToolButton label="Copy location" onClick={() => void copyValue(draft.location ?? "")} />
+                  <ToolButton label="Copy profile details" onClick={() => void copyValue([draft.status, draft.location, draft.category].filter(Boolean).join(" · "))} />
+                  <ToolButton label="Trim status" onClick={() => set("status", draft.status?.trim().replace(/\s+/g, " ") || undefined)} />
+                  <ToolButton label="Title Case status" onClick={() => set("status", draft.status?.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) || undefined)} />
+                  <ToolButton label="lowercase status" onClick={() => set("status", draft.status?.toLowerCase() || undefined)} />
+                  <ToolButton label="UPPERCASE status" onClick={() => set("status", draft.status?.toUpperCase() || undefined)} />
+                  <ToolButton label="Trim location" onClick={() => set("location", draft.location?.trim() || undefined)} />
+                  <ToolButton label="Clear category" onClick={() => set("category", "")} />
+                  <ToolButton label="Reset category" onClick={() => set("category", "Member")} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "skills" && <EditorPanel title="Skills & interests" description="Manage the tags that describe what you do. Separate items with commas.">

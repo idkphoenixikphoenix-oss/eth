@@ -66,6 +66,63 @@ const linkPlatforms = [
   ["spotify", "Spotify"], ["soundcloud", "SoundCloud"],
 ] as const;
 
+function validateProfileDraft(profile: Member): string | null {
+  const reserved = new Set(["owner", "admin", "api", "login", "invite", "discover", "members", "account", "settings", "terms", "privacy", "assets", "support", "404", "img"]);
+  if (!/^[a-z0-9_]{2,20}$/.test(profile.username) || reserved.has(profile.username))
+    return "Choose a valid username: 2–20 lowercase letters, numbers or underscores.";
+  if (!profile.displayName.trim() || profile.displayName.length > 80)
+    return "Your display name must contain 1–80 characters.";
+  if (profile.bio.length > 280 || (profile.title?.length ?? 0) > 100 || (profile.status?.length ?? 0) > 80)
+    return "One of your identity fields is over its character limit.";
+  if (!/^#[0-9a-f]{6}$/i.test(profile.accent))
+    return "Choose a valid six-digit accent color.";
+  if (!["public", "unlisted", "hidden"].includes(profile.visibility))
+    return "Choose a supported profile visibility.";
+  if (profile.links.length > 30 || profile.projects.length > 50 || profile.skills.length > 40)
+    return "Your profile has reached a content limit.";
+  const allowedPlatforms = new Set(["website", "discord", "github", "youtube", "twitch", "roblox", "x", "instagram", "tiktok", "spotify", "soundcloud"]);
+  for (const [index, link] of profile.links.entries()) {
+    if (!link.title.trim() && !link.url.trim()) continue;
+    if (!link.title.trim() || !link.url.trim())
+      return `Social link ${index + 1} needs both a title and a URL.`;
+    if (!allowedPlatforms.has(link.platform))
+      return `Social link ${index + 1} uses an unsupported platform.`;
+    const raw = link.url.trim();
+    let valid = false;
+    try {
+      const url = new URL(raw);
+      valid = ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+    } catch {
+      const handle = raw.replace(/^@/, "");
+      valid = link.platform === "discord"
+        ? /^(?:[a-zA-Z0-9-]{2,32}|(?:https?:\\/\\/)?(?:www\\.)?discord(?:\\.gg|\\.com\\/invite)\\/[a-zA-Z0-9-]{2,32})$/i.test(raw)
+        : link.platform === "roblox"
+          ? /^[0-9]{5,25}$/.test(raw)
+          : ["github", "youtube", "twitch", "x", "instagram", "tiktok", "soundcloud"].includes(link.platform)
+            && /^[a-zA-Z0-9._-]{1,100}$/.test(handle);
+    }
+    if (!valid) return `Social link ${index + 1} has an invalid URL or handle.`;
+  }
+  for (const [index, project] of profile.projects.entries()) {
+    if (!project.title.trim()) continue;
+    for (const [label, value] of [["project URL", project.url], ["repository URL", project.repo]] as const) {
+      if (!value) continue;
+      try {
+        const url = new URL(value);
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
+          return `Project ${index + 1} has an invalid ${label}.`;
+      } catch {
+        return `Project ${index + 1} has an invalid ${label}.`;
+      }
+    }
+    if (project.summary.length > 500)
+      return `Project ${index + 1} description is over 500 characters.`;
+  }
+  if (profile.music && (!Number.isFinite(profile.music.volume) || profile.music.volume < 0 || profile.music.volume > 1))
+    return "Music volume must be between 0 and 100%.";
+  return null;
+}
+
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
   const [draft, setDraft] = useState<Member | null>(null);
@@ -208,6 +265,12 @@ function Editor() {
 
   async function save() {
     if (!draft) return;
+    const validationError = validateProfileDraft(draft);
+    if (validationError) {
+      setError(validationError);
+      setNotice("");
+      return;
+    }
     setSaving(true);
     setError("");
     setNotice("");

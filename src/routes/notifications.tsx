@@ -49,6 +49,7 @@ function NotificationsPage() {
       if (!response.ok) throw new Error(data.error || 'Could not update notifications.')
       setItems(current => current.map(item => ({ ...item, readAt: item.readAt || new Date().toISOString() })))
       setUnreadCount(0)
+      window.dispatchEvent(new Event('eth:notifications-read'))
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update notifications.') }
     finally { setSaving(false) }
   }
@@ -74,7 +75,7 @@ function NotificationsPage() {
           <div className="min-w-0 flex-1">
             <p className="text-sm text-foreground">{notificationText(item)}</p>
             <p className="mt-1 font-mono text-[10px] text-text-3">{new Date(item.createdAt).toLocaleString()}</p>
-            {item.profileUsername && <Link to="/$username" params={{ username: item.profileUsername }} className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">View profile</Link>}
+            {(item.actorUsername || item.profileUsername) && <Link to="/$username" params={{ username: item.actorUsername || item.profileUsername! }} className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">View profile</Link>}
           </div>
         </div>)}
       </div>

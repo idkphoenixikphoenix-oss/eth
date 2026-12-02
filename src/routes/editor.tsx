@@ -104,6 +104,36 @@ function Editor() {
     };
   }, []);
 
+  async function copyValue(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice("Copied to clipboard.");
+    } catch {
+      setError("Clipboard access was blocked by this browser.");
+    }
+  }
+
+  function exportableProfile() {
+    if (!draft) return {};
+    const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = draft;
+    return editable;
+  }
+
+  function exportEditableProfile() {
+    const blob = new Blob([JSON.stringify(exportableProfile(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `eth-profile-${draft?.username ?? "backup"}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice("Editable profile backup downloaded.");
+  }
+
+  function addLink(platform: string, title: string) {
+    set("links", [...(draft?.links ?? []), { id: crypto.randomUUID(), platform, title, url: "" }]);
+  }
+
   const dirty = Boolean(
     member && draft && JSON.stringify(draft) !== JSON.stringify(member),
   );
@@ -273,6 +303,112 @@ function Editor() {
           {notice}
         </p>
       )}
+
+      <details className="group rounded-xl border border-border bg-eth-bg-2">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <span className="text-sm font-medium text-foreground">Editor command center</span>
+            <p className="mt-1 text-[11px] text-text-3">56+ quick actions for profile data, content, appearance and preview. Changes remain unsaved until you save.</p>
+          </div>
+          <span className="rounded-md border border-border px-2 py-1 text-[10px] text-text-3 group-open:hidden">Open tools</span>
+          <span className="hidden rounded-md border border-border px-2 py-1 text-[10px] text-text-3 group-open:inline">Close tools</span>
+        </summary>
+        <div className="grid gap-4 border-t border-border p-4">
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Profile utilities</h3>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ["Copy profile URL", () => void copyValue(`https://ethereums.me/${draft.username}`)],
+                ["Copy username", () => void copyValue(draft.username)],
+                ["Copy display name", () => void copyValue(draft.displayName)],
+                ["Copy bio", () => void copyValue(draft.bio)],
+                ["Copy title", () => void copyValue(draft.title ?? "")],
+                ["Copy status", () => void copyValue(draft.status ?? "")],
+                ["Copy accent", () => void copyValue(draft.accent)],
+                ["Export editable JSON", exportEditableProfile],
+                ["Copy editable JSON", () => void copyValue(JSON.stringify(exportableProfile(), null, 2))],
+                ["Clear bio", () => set("bio", "")],
+                ["Trim bio whitespace", () => set("bio", draft.bio.trim().replace(/\s+/g, " "))],
+                ["Clear title", () => set("title", undefined)],
+                ["Clear status", () => set("status", undefined)],
+                ["Clear location", () => set("location", undefined)],
+                ["Clear category", () => set("category", "")],
+                ["Clear avatar", () => set("avatarUrl", undefined)],
+                ["Clear banner", () => set("bannerUrl", undefined)],
+                ["Clear background", () => set("background", undefined)],
+              ] as [string, () => void][]).map(([label, action]) => <ToolButton key={label} label={label} onClick={action} />)}
+            </div>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Appearance presets</h3>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ["Slate", "#758DEB"], ["Ice", "#94A6F4"], ["Mint", "#7FD1B9"],
+                ["Gold", "#E8B86B"], ["Lilac", "#D79BE8"], ["Silver", "#A0A2A9"],
+                ["Rose", "#E69AAE"], ["Cyan", "#75C9DE"], ["Lime", "#A9CF82"],
+                ["White", "#F2F2F2"], ["Red", "#D87979"], ["Violet", "#9C83E8"],
+              ].map(([name, color]) => <button key={name} type="button" onClick={() => set("accent", color)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-[11px] text-text-2 hover:text-foreground" aria-label={`Use ${name} accent`}><span className="size-3 rounded-full" style={{ background: color }} />{name}</button>)}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <ToolButton label="Random accent" onClick={() => set("accent", ["#758DEB", "#94A6F4", "#7FD1B9", "#E8B86B", "#D79BE8", "#A0A2A9", "#E69AAE", "#75C9DE", "#A9CF82", "#F2F2F2", "#D87979", "#9C83E8"][Math.floor(Math.random() * 12)])} />
+              <ToolButton label="Default layout" onClick={() => set("layout", "default")} />
+              <ToolButton label="Portfolio layout" onClick={() => set("layout", "portfolio")} />
+              <ToolButton label="Minimal layout" onClick={() => set("layout", "minimal")} />
+              <ToolButton label="Public visibility" onClick={() => set("visibility", "public")} />
+              <ToolButton label="Unlisted visibility" onClick={() => set("visibility", "unlisted")} />
+              <ToolButton label="Hidden visibility" onClick={() => set("visibility", "hidden")} />
+              <ToolButton label="Reset appearance" onClick={() => { set("accent", DEFAULT_PROFILE_CUSTOMIZATION.cursor === "default" ? "#758DEB" : "#758DEB"); set("layout", "default"); set("background", undefined); set("bannerUrl", undefined); }} />
+              <ToolButton label="Reset all effects" onClick={() => updateCustomization({ cursor: "default", cursorTrail: false, effect: "none", entrance: "fade" })} />
+            </div>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Social link manager</h3>
+            <div className="flex flex-wrap gap-2">
+              <ToolButton label="Sort links A–Z" onClick={() => set("links", [...draft.links].sort((a, b) => a.title.localeCompare(b.title)))} />
+              <ToolButton label="Reverse link order" onClick={() => set("links", [...draft.links].reverse())} />
+              <ToolButton label="Remove empty links" onClick={() => set("links", draft.links.filter((item) => item.title.trim() || item.url.trim()))} />
+              <ToolButton label="Duplicate first link" onClick={() => { const first = draft.links[0]; if (first) set("links", [...draft.links, { ...first, id: crypto.randomUUID(), title: first.title ? `${first.title} copy` : "" }]); }} />
+              <ToolButton label="Add website link" onClick={() => addLink("website", "Website")} />
+              <ToolButton label="Add Discord link" onClick={() => addLink("discord", "Discord")} />
+              <ToolButton label="Add GitHub link" onClick={() => addLink("github", "GitHub")} />
+              <ToolButton label="Add Roblox link" onClick={() => addLink("roblox", "Roblox")} />
+              <ToolButton label="Copy links list" onClick={() => void copyValue(draft.links.map((item) => `${item.title}: ${item.url}`).join("\n"))} />
+            </div>
+            <p className="text-[10px] text-text-3">{draft.links.length}/30 links · {draft.links.filter((item) => item.title.trim() && item.url.trim()).length} complete</p>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Project manager</h3>
+            <div className="flex flex-wrap gap-2">
+              <ToolButton label="Sort projects A–Z" onClick={() => set("projects", [...draft.projects].sort((a, b) => a.title.localeCompare(b.title)))} />
+              <ToolButton label="Reverse project order" onClick={() => set("projects", [...draft.projects].reverse())} />
+              <ToolButton label="Remove empty projects" onClick={() => set("projects", draft.projects.filter((item) => item.title.trim()))} />
+              <ToolButton label="Duplicate first project" onClick={() => { const first = draft.projects[0]; if (first) set("projects", [...draft.projects, { ...first, id: crypto.randomUUID(), slug: `${first.slug}-copy`, title: first.title ? `${first.title} copy` : "" }]); }} />
+              <ToolButton label="Add starter project" onClick={() => set("projects", [...draft.projects, { id: crypto.randomUUID(), slug: `project-${draft.projects.length + 1}`, title: "New project", summary: "A short description of what I built.", category: "Other", status: "Active", technologies: [], image: "" }])} />
+              <ToolButton label="Copy project titles" onClick={() => void copyValue(draft.projects.map((item) => item.title).join("\n"))} />
+            </div>
+            <p className="text-[10px] text-text-3">{draft.projects.length} projects · {draft.projects.filter((item) => item.title.trim()).length} with titles</p>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Music, sounds and preview</h3>
+            <div className="flex flex-wrap gap-2">
+              <ToolButton label="Disable music" onClick={() => set("music", { enabled: false, src: draft.music?.src ?? null, volume: draft.music?.volume ?? 0.25 })} />
+              <ToolButton label="Music volume 0%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0 })} />
+              <ToolButton label="Music volume 25%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.25 })} />
+              <ToolButton label="Music volume 50%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.5 })} />
+              <ToolButton label="Music volume 75%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.75 })} />
+              <ToolButton label="Music volume 100%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 1 })} />
+              <ToolButton label="Disable click sounds" onClick={() => updateCustomization({ clickSound: "off", hoverSound: false })} />
+              <ToolButton label="Default cursor" onClick={() => updateCustomization({ cursor: "default", cursorTrail: false })} />
+              <ToolButton label="No visual effect" onClick={() => updateCustomization({ effect: "none" })} />
+              <ToolButton label="No entrance animation" onClick={() => updateCustomization({ entrance: "none" })} />
+              <ToolButton label="Desktop preview" onClick={() => setDevice("desktop")} />
+              <ToolButton label="Mobile preview" onClick={() => setDevice("mobile")} />
+              <ToolButton label="Reset music settings" onClick={() => set("music", { enabled: false, src: null, volume: 0.25 })} />
+              <ToolButton label="Reset customization" onClick={() => set("customization", { ...DEFAULT_PROFILE_CUSTOMIZATION })} />
+            </div>
+          </section>
+        </div>
+      </details>
 
       <div className="grid gap-6 xl:grid-cols-[22rem_1fr]">
         <div className="rounded-xl border border-border bg-eth-bg-2">
@@ -1233,6 +1369,10 @@ function Editor() {
       </div>
     </div>
   );
+}
+
+function ToolButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="rounded-md border border-border bg-white/[0.02] px-2.5 py-1.5 text-[11px] text-text-2 transition-colors hover:border-white/20 hover:bg-white/[0.06] hover:text-foreground">{label}</button>;
 }
 
 function TextField({

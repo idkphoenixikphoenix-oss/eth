@@ -66,6 +66,32 @@ const linkPlatforms = [
   ["spotify", "Spotify"], ["soundcloud", "SoundCloud"],
 ] as const;
 
+function colorRgb(hex: string) {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
+}
+function rgbHex(r: number, g: number, b: number) {
+  return "#" + [r, g, b].map((part) => Math.max(0, Math.min(255, Math.round(part))).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+function shiftColor(hex: string, amount: number) {
+  const { r, g, b } = colorRgb(hex);
+  return rgbHex(r + (amount > 0 ? (255 - r) * amount : r * amount), g + (amount > 0 ? (255 - g) * amount : g * amount), b + (amount > 0 ? (255 - b) * amount : b * amount));
+}
+function colorHsl(hex: string) {
+  const { r: rr, g: gg, b: bb } = colorRgb(hex);
+  const r = rr / 255, g = gg / 255, b = bb / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+  }
+  return { h: Math.round((h * 60 + 360) % 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
 function validateProfileDraft(profile: Member): string | null {
   const reserved = new Set(["owner", "admin", "api", "login", "invite", "discover", "members", "account", "settings", "terms", "privacy", "assets", "support", "404", "img"]);
   if (!/^[a-z0-9_]{2,20}$/.test(profile.username) || reserved.has(profile.username))
@@ -520,7 +546,20 @@ function Editor() {
               {activeCategory === "accent" && <EditorPanel title="Color system" description="Set the accent that carries through interactive details on your profile.">
                 <div className="flex items-center gap-3 rounded-lg border border-border p-3"><input type="color" aria-label="Custom accent color" value={draft.accent} onChange={(event) => set("accent", event.target.value)} className="size-12 cursor-pointer rounded-lg border-0 bg-transparent" /><div><p className="text-xs font-medium text-foreground">Custom accent</p><p className="mt-1 font-mono text-xs text-text-3">{draft.accent.toUpperCase()}</p></div></div>
                 <div className="grid grid-cols-4 gap-2">{[["Ice","#94A6F4"],["Slate","#758DEB"],["Mint","#7FD1B9"],["Gold","#E8B86B"],["Lilac","#D79BE8"],["Silver","#A0A2A9"],["Rose","#E69AAE"],["Cyan","#75C9DE"],["Lime","#A9CF82"],["White","#F2F2F2"],["Red","#D87979"],["Violet","#9C83E8"],["Amber","#D99A54"],["Sky","#65A9E8"],["Coral","#E58D7D"],["Mono","#D0D0D0"]].map(([name,color]) => <button key={name} type="button" onClick={() => set("accent",color)} className={cn("flex items-center gap-2 rounded-md border px-2 py-2 text-[10px]",draft.accent.toLowerCase() === color.toLowerCase() ? "border-foreground bg-white/[0.06]" : "border-border")}><span className="size-3 rounded-full" style={{background:color}} />{name}</button>)}</div>
-                <div className="flex flex-wrap gap-2"><ToolButton label="Randomize accent" onClick={() => set("accent",["#758DEB","#94A6F4","#7FD1B9","#E8B86B","#D79BE8","#A0A2A9","#E69AAE","#75C9DE","#A9CF82","#F2F2F2","#D87979","#9C83E8","#D99A54","#65A9E8","#E58D7D","#D0D0D0"][Math.floor(Math.random()*16)])} /><ToolButton label="Copy hex code" onClick={() => void copyValue(draft.accent)} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Randomize accent" onClick={() => set("accent",["#758DEB","#94A6F4","#7FD1B9","#E8B86B","#D79BE8","#A0A2A9","#E69AAE","#75C9DE","#A9CF82","#F2F2F2","#D87979","#9C83E8","#D99A54","#65A9E8","#E58D7D","#D0D0D0"][Math.floor(Math.random()*16)])} />
+                  <ToolButton label="Copy hex" onClick={() => void copyValue(draft.accent)} />
+                  <ToolButton label="Copy RGB" onClick={() => { const {r,g,b}=colorRgb(draft.accent); void copyValue(`rgb(${r}, ${g}, ${b})`); }} />
+                  <ToolButton label="Copy HSL" onClick={() => { const {h,s,l}=colorHsl(draft.accent); void copyValue(`hsl(${h}, ${s}%, ${l}%)`); }} />
+                  <ToolButton label="Invert color" onClick={() => { const {r,g,b}=colorRgb(draft.accent); set("accent",rgbHex(255-r,255-g,255-b)); }} />
+                  <ToolButton label="Grayscale" onClick={() => { const {r,g,b}=colorRgb(draft.accent); const v=0.299*r+0.587*g+0.114*b; set("accent",rgbHex(v,v,v)); }} />
+                  <ToolButton label="Complementary" onClick={() => { const {r,g,b}=colorRgb(draft.accent); set("accent",rgbHex(255-r,255-g,255-b)); }} />
+                  <ToolButton label="Lighter 15%" onClick={() => set("accent",shiftColor(draft.accent,0.15))} />
+                  <ToolButton label="Lighter 30%" onClick={() => set("accent",shiftColor(draft.accent,0.3))} />
+                  <ToolButton label="Darker 15%" onClick={() => set("accent",shiftColor(draft.accent,-0.15))} />
+                  <ToolButton label="Darker 30%" onClick={() => set("accent",shiftColor(draft.accent,-0.3))} />
+                  <ToolButton label="Reset accent" onClick={() => set("accent","#758DEB")} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "background" && <EditorPanel title="Background" description="Choose a preset or bring your own artwork.">

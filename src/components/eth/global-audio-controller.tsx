@@ -10,7 +10,9 @@ export function GlobalAudioController({ config, profileMusic }: { config: SiteMu
   const [blocked, setBlocked] = useState(false)
   const [playing, setPlaying] = useState(false)
   const resolved = resolveMusicSource(config, profileMusic)
-  const [volume, setVolume] = useState(resolved.volume)
+  const volumeKey = `${resolved.src ?? ''}:${resolved.volume}`
+  const [volumeState, setVolumeState] = useState({ key: volumeKey, value: resolved.volume })
+  const volume = volumeState.key === volumeKey ? volumeState.value : resolved.volume
 
   useEffect(() => {
     const element = audio.current
@@ -25,7 +27,6 @@ export function GlobalAudioController({ config, profileMusic }: { config: SiteMu
       element.src = resolved.src
     }
 
-    setVolume(resolved.volume)
     element.volume = resolved.volume
 
     if (config.autoplay) {
@@ -67,7 +68,7 @@ export function GlobalAudioController({ config, profileMusic }: { config: SiteMu
   }
 
   const toggleMute = () => {
-    setVolume((current) => current > 0 ? 0 : (resolved.volume || 0.25))
+    setVolumeState({ key: volumeKey, value: volume > 0 ? 0 : (resolved.volume || 0.25) })
   }
 
   return (
@@ -159,7 +160,7 @@ export function GlobalAudioController({ config, profileMusic }: { config: SiteMu
           max="1"
           step="0.01"
           value={volume}
-          onChange={(event) => setVolume(Number(event.target.value))}
+          onChange={(event) => setVolumeState({ key: volumeKey, value: Number(event.target.value) })}
           className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-[#a5b3ff]"
         />
 

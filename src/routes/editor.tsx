@@ -141,7 +141,7 @@ function validateProfileDraft(profile: Member): string | null {
     if (!allowedPlatforms.has(link.platform))
       return `Social link ${index + 1} uses an unsupported platform.`;
     const raw = link.url.trim();
-    let valid = false;
+    let valid: boolean;
     try {
       const url = new URL(raw);
       valid = ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;

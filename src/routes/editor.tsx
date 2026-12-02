@@ -576,7 +576,18 @@ function Editor() {
                 {draft.background && <img src={draft.background} alt="Current background" className="h-28 w-full rounded-lg border border-border object-cover" />}
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("background",event.target.files?.[0]); event.currentTarget.value=""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "background" ? "Uploading…" : "Upload custom background"}</span><span className="mt-1 block text-[10px] text-text-3">Use your own image or GIF</span></label>
                 <TextField label="Background image URL" value={draft.background ?? ""} onChange={(value) => set("background",value || undefined)} />
-                <ToolButton label="Remove background" onClick={() => set("background",undefined)} />
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Remove background" onClick={() => set("background",undefined)} />
+                  <ToolButton label="Copy image URL" onClick={() => void copyValue(draft.background ?? "")} />
+                  <ToolButton label="Use banner as background" onClick={() => set("background",draft.bannerUrl)} />
+                  <ToolButton label="Use avatar as background" onClick={() => set("background",draft.avatarUrl)} />
+                  <ToolButton label="Use hero preset" onClick={() => set("background","/img/hero.png")} />
+                  <ToolButton label="Use preset 1" onClick={() => set("background","/img/profile-1.png")} />
+                  <ToolButton label="Use preset 2" onClick={() => set("background","/img/profile-2.png")} />
+                  <ToolButton label="Use preset 3" onClick={() => set("background","/img/profile-3.png")} />
+                  <ToolButton label="Open image" onClick={() => { if (draft.background) window.open(draft.background,"_blank","noopener,noreferrer"); }} />
+                  <ToolButton label="Reset to no image" onClick={() => set("background",undefined)} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "links" && <EditorPanel title="Social links" description="Build your link collection. Reorder cards to control how visitors encounter them.">

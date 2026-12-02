@@ -572,7 +572,7 @@ function PortfolioLayout({ m }: { m: Member }) {
   return (
     <div className="eth-rise mx-auto grid w-full max-w-content gap-10 px-4 pt-8 pb-16 sm:px-6 lg:grid-cols-[20rem_1fr]">
       <aside className="space-y-6 lg:sticky lg:top-8 lg:self-start">
-        <Identity m={m} align="left" />
+        <Identity m={m} align={m.customization?.layoutAlignment ?? 'left'} />
         {m.customization?.showBio !== false && <p className="text-sm leading-relaxed text-text-2">{m.bio}</p>}
         <Links m={m} variant={m.customization?.linkStyle ?? 'list'} />
         <DiscordServerWidget m={m} />
@@ -581,13 +581,13 @@ function PortfolioLayout({ m }: { m: Member }) {
         <div className="h-px bg-border" />
         <Reactions m={m} />
       </aside>
-      <div>
+      {m.customization?.showProjects !== false && m.projects.length > 0 && <div>
         <Section title="Selected work">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
             {m.projects.map((p) => <ProjectCard key={p.id} p={p} />)}
           </div>
         </Section>
-      </div>
+      </div>}
     </div>
   )
 }

@@ -403,12 +403,12 @@ function Editor() {
     const handleEditorShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (dirty && !saving) void save();
+        if (dirty && !saving) document.getElementById("eth-publish-button")?.click();
       }
     };
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [dirty, saving, draft]);
+  }, [dirty, saving]);
 
   if (loading)
     return (
@@ -441,7 +441,7 @@ function Editor() {
         <div className="flex items-center gap-2">
           <span className={cn("text-xs", dirty ? "text-[#e3b98a]" : "text-text-3")} aria-live="polite">{dirty ? "Unsaved changes" : "All changes saved"}</span>
           <button type="button" disabled={!dirty || saving} onClick={() => setDraft(member)} className="h-8 rounded-md border border-border px-3 text-xs text-text-2 hover:text-foreground disabled:opacity-40">Discard</button>
-          <button type="button" disabled={!dirty || saving} onClick={() => void save()} className="h-8 rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40">{saving ? "Saving…" : "Publish changes"}</button>
+          <button id="eth-publish-button" type="button" disabled={!dirty || saving} onClick={() => void save()} className="h-8 rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40">{saving ? "Saving…" : "Publish changes"}</button>
         </div>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-sm text-rose-200">{error}</p>}

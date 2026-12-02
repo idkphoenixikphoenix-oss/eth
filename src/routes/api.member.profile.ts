@@ -209,7 +209,8 @@ export const Route = createFileRoute('/api/member/profile')({
           const customization = {
             clickSound: ['off', 'soft', 'click', 'pop', 'retro'].includes(String(rawCustomization.clickSound))
               ? String(rawCustomization.clickSound) : 'off',
-            soundVolume: Math.max(0, Math.min(1, Number(rawCustomization.soundVolume ?? 0.35))),
+            soundVolume: Number.isFinite(Number(rawCustomization.soundVolume))
+              ? Math.max(0, Math.min(1, Number(rawCustomization.soundVolume))) : 0.35,
             hoverSound: rawCustomization.hoverSound === true,
             cursor: ['default', 'crosshair', 'glow'].includes(String(rawCustomization.cursor))
               ? String(rawCustomization.cursor) : 'default',

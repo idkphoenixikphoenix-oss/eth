@@ -80,6 +80,11 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   effectColor: "#FFFFFF",
   entranceDuration: 650,
   entranceDelay: 0,
+  avatarShape: "circle",
+  avatarFit: "cover",
+  avatarZoom: 1,
+  avatarBorder: true,
+  avatarGlow: false,
 };
 
 export type Member = {

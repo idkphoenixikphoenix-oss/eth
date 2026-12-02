@@ -55,6 +55,14 @@ function socialUrl(platform: string, value: unknown): string | null {
   if (!raw || raw.length > 500) return null
   const direct = safeWeb(raw)
   if (direct) return direct
+  if (platform === 'discord') {
+    const invite = raw.match(/^(?:https?:\/\/)?(?:www\.)?discord(?:\.gg|\.com\/invite)\/([a-zA-Z0-9-]{2,32})$/i)
+    if (invite) return `https://discord.gg/${invite[1]}`
+    if (/^[a-zA-Z0-9-]{2,32}$/.test(raw)) return `https://discord.gg/${raw}`
+  }
+  if (platform === 'roblox' && /^[0-9]{5,25}$/.test(raw)) {
+    return `https://www.roblox.com/users/${raw}/profile`
+  }
   const handle = raw.replace(/^@/, '')
   if (!/^[a-zA-Z0-9._-]{1,100}$/.test(handle)) return null
   const urls: Record<string, string> = {
@@ -66,9 +74,6 @@ function socialUrl(platform: string, value: unknown): string | null {
     tiktok: `https://www.tiktok.com/@${handle}`,
     soundcloud: `https://soundcloud.com/${handle}`,
   }
-  if (platform === 'discord' && /^(?:discord\\.gg|discord\\.com\\/invite)\\/[a-zA-Z0-9-]{2,32}$/i.test(raw)) return `https://discord.gg/${raw.split('/').pop()}`
-  if (platform === 'discord' && /^[a-zA-Z0-9-]{2,32}$/.test(raw)) return `https://discord.gg/${raw}`
-  if (platform === 'roblox' && /^[0-9]{5,25}$/.test(raw)) return `https://www.roblox.com/users/${raw}/profile`
   return urls[platform] ?? null
 }
 

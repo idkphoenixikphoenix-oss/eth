@@ -44,14 +44,6 @@ const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: "portfolio", label: "Portfolio", hint: "Work up front" },
   { id: "minimal", label: "Minimal", hint: "Quiet and compact" },
 ];
-const accents = [
-  "#758DEB",
-  "#94A6F4",
-  "#7FD1B9",
-  "#E8B86B",
-  "#D79BE8",
-  "#A0A2A9",
-];
 const backgrounds = [
   undefined,
   "/img/profile-1.png",
@@ -59,7 +51,6 @@ const backgrounds = [
   "/img/profile-3.png",
   "/img/hero.png",
 ];
-const visibilities: Visibility[] = ["public", "unlisted", "hidden"];
 const linkPlatforms = [
   ["website", "Website"], ["discord", "Discord"], ["github", "GitHub"],
   ["youtube", "YouTube"], ["twitch", "Twitch"], ["roblox", "Roblox"],

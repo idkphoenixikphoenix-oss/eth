@@ -163,6 +163,7 @@ function Editor() {
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [previewWidth, setPreviewWidth] = useState(760);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

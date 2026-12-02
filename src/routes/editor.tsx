@@ -190,6 +190,7 @@ function Editor() {
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewWidth, setPreviewWidth] = useState(760);
+  const [previewReplayKey, setPreviewReplayKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -835,7 +836,7 @@ function Editor() {
 
         <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-eth-bg-2">
           <div className="flex items-center justify-between border-b border-border px-4 py-3"><div><p className="text-xs font-medium text-foreground">Live preview</p><p className="mt-0.5 text-[10px] text-text-3">Updates as you edit · {device}</p></div><Link to="/$username" params={{username:draft.username}} target="_blank" className="inline-flex items-center gap-1 text-xs text-text-2 hover:text-foreground">Open page <ArrowUpRight className="size-3"/></Link></div>
-          <div className="flex justify-center bg-background p-3"><div style={{width:device==="mobile"?Math.min(previewWidth,430):previewWidth,maxWidth:"100%"}} className="relative isolate h-[680px] overflow-y-auto overflow-x-hidden rounded-lg border border-border transition-[width] duration-300" inert><ProfileBackdrop m={draft} contained/><ProfileView m={draft}/></div></div>
+          <div className="flex justify-center bg-background p-3"><div style={{width:device==="mobile"?Math.min(previewWidth,430):previewWidth,maxWidth:"100%"}} className="relative isolate h-[680px] overflow-y-auto overflow-x-hidden rounded-lg border border-border transition-[width] duration-300" inert><ProfileBackdrop m={draft} contained/><ProfileView key={previewReplayKey} m={draft}/></div></div>
         </section>
       </div>
     </div>

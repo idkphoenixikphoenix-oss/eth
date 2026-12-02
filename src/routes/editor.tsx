@@ -44,14 +44,6 @@ const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: "portfolio", label: "Portfolio", hint: "Work up front" },
   { id: "minimal", label: "Minimal", hint: "Quiet and compact" },
 ];
-const accents = [
-  "#758DEB",
-  "#94A6F4",
-  "#7FD1B9",
-  "#E8B86B",
-  "#D79BE8",
-  "#A0A2A9",
-];
 const backgrounds = [
   undefined,
   "/img/profile-1.png",
@@ -59,7 +51,6 @@ const backgrounds = [
   "/img/profile-3.png",
   "/img/hero.png",
 ];
-const visibilities: Visibility[] = ["public", "unlisted", "hidden"];
 const linkPlatforms = [
   ["website", "Website"], ["discord", "Discord"], ["github", "GitHub"],
   ["youtube", "YouTube"], ["twitch", "Twitch"], ["roblox", "Roblox"],
@@ -258,7 +249,7 @@ function Editor() {
                   <div key={group.label} className="shrink-0 lg:mb-3">
                     <p className="hidden px-2 pb-1.5 pt-2 text-[9px] font-semibold tracking-[0.16em] text-text-3 lg:block">{group.label}</p>
                     <div className="flex gap-1 lg:flex-col">
-                      {group.items.map(([id, label], index) => (
+                      {group.items.map(([id, label]) => (
                         <button key={id} type="button" aria-current={activeCategory === id ? "page" : undefined} onClick={() => setActiveCategory(id)} className={cn("flex min-h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 text-left text-[11px] transition-colors lg:w-full", activeCategory === id ? "bg-white/[0.09] text-foreground ring-1 ring-inset ring-white/[0.08]" : "text-text-3 hover:bg-white/[0.04] hover:text-text-2")}>
                           <span className={cn("size-1.5 shrink-0 rounded-full", activeCategory === id ? "bg-[#94A6F4]" : "bg-white/15")} />
                           <span>{label}</span>

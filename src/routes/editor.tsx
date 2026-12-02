@@ -158,6 +158,32 @@ function validateProfileDraft(profile: Member): string | null {
   return null;
 }
 
+function isValidProfileBackup(value: unknown): value is Partial<Member> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  const stringFields = ["username", "displayName", "title", "bio", "status", "location", "accent", "layout", "background", "avatarUrl", "bannerUrl", "category", "visibility"];
+  if (stringFields.some((key) => data[key] !== undefined && typeof data[key] !== "string")) return false;
+  if (data.skills !== undefined && (!Array.isArray(data.skills) || !data.skills.every((item) => typeof item === "string"))) return false;
+  if (data.links !== undefined && (!Array.isArray(data.links) || !data.links.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const link = item as Record<string, unknown>;
+    return ["id", "platform", "title", "url"].every((key) => typeof link[key] === "string");
+  }))) return false;
+  if (data.projects !== undefined && (!Array.isArray(data.projects) || !data.projects.every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const project = item as Record<string, unknown>;
+    return ["id", "slug", "title", "summary", "category", "status", "image"].every((key) => typeof project[key] === "string")
+      && (project.technologies === undefined || (Array.isArray(project.technologies) && project.technologies.every((item) => typeof item === "string")));
+  }))) return false;
+  if (data.music !== undefined) {
+    if (!data.music || typeof data.music !== "object" || Array.isArray(data.music)) return false;
+    const music = data.music as Record<string, unknown>;
+    if (typeof music.enabled !== "boolean" || !(typeof music.src === "string" || music.src === null) || typeof music.volume !== "number") return false;
+  }
+  if (data.customization !== undefined && (!data.customization || typeof data.customization !== "object" || Array.isArray(data.customization))) return false;
+  return true;
+}
+
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
   const [draft, setDraft] = useState<Member | null>(null);
@@ -789,7 +815,7 @@ function Editor() {
 
               {activeCategory === "backup" && <EditorPanel title="Backup & profile tools" description="Take your editable profile data with you. Backups exclude private account and moderation metadata.">
                 <div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={exportEditableProfile} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">↓ Export backup</span><span className="mt-1 block text-[10px] text-text-3">Download editable JSON</span></button><button type="button" onClick={()=>void copyValue(JSON.stringify(exportableProfile(),null,2))} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">Copy profile data</span><span className="mt-1 block text-[10px] text-text-3">Copy a JSON snapshot</span></button></div>
-                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as Record<string,unknown>;if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("Invalid profile backup.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as unknown;if(!isValidProfileBackup(parsed))throw new Error("Invalid profile backup. Check that its profile fields and lists are valid.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Profile health</p><div className="mt-3 space-y-2">{[["Username",!!draft.username.trim()],["Display name",!!draft.displayName.trim()],["Bio",!!draft.bio.trim()],["Avatar",!!draft.avatarUrl],["At least one complete link",draft.links.some((item)=>item.title.trim()&&item.url.trim())],["Project showcased",draft.projects.some((item)=>item.title.trim())]].map(([label,ok])=><div key={String(label)} className="flex items-center justify-between text-[11px]"><span className="text-text-2">{label}</span><span className={ok?"text-emerald-300":"text-text-3"}>{ok?"Ready":"Missing"}</span></div>)}</div></div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Copy public profile URL" onClick={()=>void copyValue("https://ethereums.me/"+draft.username)} />

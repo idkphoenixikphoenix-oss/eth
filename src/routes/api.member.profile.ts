@@ -245,6 +245,16 @@ export const Route = createFileRoute('/api/member/profile')({
               ? Math.max(0.8, Math.min(1.4, Number(rawCustomization.avatarZoom))) : 1,
             avatarBorder: rawCustomization.avatarBorder !== false,
             avatarGlow: rawCustomization.avatarGlow === true,
+            bannerFit: ["cover", "contain"].includes(String(rawCustomization.bannerFit)) ? String(rawCustomization.bannerFit) : "cover",
+            bannerPositionX: Number.isFinite(Number(rawCustomization.bannerPositionX)) ? Math.max(0, Math.min(100, Number(rawCustomization.bannerPositionX))) : 50,
+            bannerPositionY: Number.isFinite(Number(rawCustomization.bannerPositionY)) ? Math.max(0, Math.min(100, Number(rawCustomization.bannerPositionY))) : 50,
+            bannerBrightness: Number.isFinite(Number(rawCustomization.bannerBrightness)) ? Math.max(10, Math.min(100, Number(rawCustomization.bannerBrightness))) : 32,
+            bannerBlur: Number.isFinite(Number(rawCustomization.bannerBlur)) ? Math.max(0, Math.min(12, Number(rawCustomization.bannerBlur))) : 2,
+            backgroundFit: ["cover", "contain"].includes(String(rawCustomization.backgroundFit)) ? String(rawCustomization.backgroundFit) : "cover",
+            backgroundPositionX: Number.isFinite(Number(rawCustomization.backgroundPositionX)) ? Math.max(0, Math.min(100, Number(rawCustomization.backgroundPositionX))) : 50,
+            backgroundPositionY: Number.isFinite(Number(rawCustomization.backgroundPositionY)) ? Math.max(0, Math.min(100, Number(rawCustomization.backgroundPositionY))) : 50,
+            backgroundBrightness: Number.isFinite(Number(rawCustomization.backgroundBrightness)) ? Math.max(10, Math.min(100, Number(rawCustomization.backgroundBrightness))) : 32,
+            backgroundBlur: Number.isFinite(Number(rawCustomization.backgroundBlur)) ? Math.max(0, Math.min(12, Number(rawCustomization.backgroundBlur))) : 2,
           }
 
           const skills = Array.isArray(profile.skills)

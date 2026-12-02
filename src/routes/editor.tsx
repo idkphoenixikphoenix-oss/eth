@@ -741,7 +741,7 @@ function Editor() {
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Profile health</p><div className="mt-3 space-y-2">{[["Username",!!draft.username.trim()],["Display name",!!draft.displayName.trim()],["Bio",!!draft.bio.trim()],["Avatar",!!draft.avatarUrl],["At least one complete link",draft.links.some((item)=>item.title.trim()&&item.url.trim())],["Project showcased",draft.projects.some((item)=>item.title.trim())]].map(([label,ok])=><div key={String(label)} className="flex items-center justify-between text-[11px]"><span className="text-text-2">{label}</span><span className={ok?"text-emerald-300":"text-text-3"}>{ok?"Ready":"Missing"}</span></div>)}</div></div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Copy public profile URL" onClick={()=>void copyValue("https://ethereums.me/"+draft.username)} />
-                  <ToolButton label="Copy identity summary" onClick={()=>void copyValue(`${draft.displayName} (@${draft.username})\\n${draft.title??""}\\n${draft.bio}`)} />
+                  <ToolButton label="Copy identity summary" onClick={()=>void copyValue(`${draft.displayName} (@${draft.username})\n${draft.title??""}\n${draft.bio}`)} />
                   <ToolButton label="Copy links JSON" onClick={()=>void copyValue(JSON.stringify(draft.links,null,2))} />
                   <ToolButton label="Copy projects JSON" onClick={()=>void copyValue(JSON.stringify(draft.projects,null,2))} />
                   <ToolButton label="Copy skills" onClick={()=>void copyValue(draft.skills.join(", "))} />

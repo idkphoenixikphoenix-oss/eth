@@ -21,16 +21,24 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/editor")({ component: Editor });
 
-const tabs = [
-  "General",
-  "Appearance",
-  "Content",
-  "Music",
-  "Sounds",
-  "Cursor",
-  "Effects",
-  "Entrance",
+const editorGroups = [
+  { label: "IDENTITY", items: [
+    ["identity", "Identity"], ["avatar", "Avatar"], ["banner", "Banner"], ["bio", "About me"], ["status", "Status"], ["skills", "Skills"], ["privacy", "Privacy"],
+  ] },
+  { label: "DESIGN", items: [
+    ["layout", "Layout"], ["accent", "Colors"], ["background", "Background"],
+  ] },
+  { label: "CONTENT", items: [
+    ["links", "Social links"], ["projects", "Projects"], ["community", "Community"],
+  ] },
+  { label: "EXPERIENCE", items: [
+    ["music", "Music"], ["sounds", "Sound design"], ["cursor", "Cursor"], ["effects", "Visual effects"], ["animation", "Animation"],
+  ] },
+  { label: "TOOLS", items: [
+    ["preview", "Preview"], ["backup", "Backup & tools"],
+  ] },
 ] as const;
+type EditorCategory = (typeof editorGroups)[number]["items"][number][0];
 const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: "default", label: "Default", hint: "Centered identity" },
   { id: "portfolio", label: "Portfolio", hint: "Work up front" },
@@ -62,7 +70,7 @@ const linkPlatforms = [
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
   const [draft, setDraft] = useState<Member | null>(null);
-  const [tab, setTab] = useState<(typeof tabs)[number]>("General");
+  const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -216,1139 +224,200 @@ function Editor() {
       };
       if (!response.ok || !body.member)
         throw new Error(body.error ?? "Could not save profile changes.");
-      setMember(body.member);
-      setDraft(body.member);
-      setNotice("Profile changes saved to the database.");
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save profile changes.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (loading)
-    return (
-      <p className="py-16 text-center text-sm text-text-3">Loading profile…</p>
-    );
-  if (!draft)
-    return (
-      <div className="space-y-3">
-        <p role="alert" className="text-sm text-rose-200">
-          {error || "Profile not found."}
-        </p>
-        <Link to="/" className="text-xs text-text-2">
-          Back to ETH
-        </Link>
-      </div>
-    );
-
-  return (
+      setMember(body.m  return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs text-text-3 hover:text-text-2"
-          >
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-text-3 hover:text-text-2">
             <ArrowLeft className="size-3.5" aria-hidden="true" /> ETH
           </Link>
           <h1 className="mt-1 text-lg font-semibold tracking-tight">
-            {draft.displayName}{" "}
-            <span className="font-mono text-sm font-normal text-text-3">
-              @{draft.username}
-            </span>
+            {draft.displayName} <span className="font-mono text-sm font-normal text-text-3">@{draft.username}</span>
           </h1>
+          <p className="mt-1 text-[11px] text-text-3">Profile studio <span className="mx-1.5">/</span> {editorGroups.flatMap((group) => group.items).find(([id]) => id === activeCategory)?.[1]}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span
-            className={cn("text-xs", dirty ? "text-[#e3b98a]" : "text-text-3")}
-            aria-live="polite"
-          >
-            {dirty ? "Unsaved changes" : "Saved"}
-          </span>
-          <button
-            type="button"
-            disabled={!dirty || saving}
-            onClick={() => setDraft(member)}
-            className="h-8 rounded-md border border-border px-3 text-xs text-text-2 hover:text-foreground disabled:opacity-40"
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            disabled={!dirty || saving}
-            onClick={() => void save()}
-            className="h-8 rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40"
-          >
-            {saving ? "Saving…" : "Save changes"}
-          </button>
+          <span className={cn("text-xs", dirty ? "text-[#e3b98a]" : "text-text-3")} aria-live="polite">{dirty ? "Unsaved changes" : "All changes saved"}</span>
+          <button type="button" disabled={!dirty || saving} onClick={() => setDraft(member)} className="h-8 rounded-md border border-border px-3 text-xs text-text-2 hover:text-foreground disabled:opacity-40">Discard</button>
+          <button type="button" disabled={!dirty || saving} onClick={() => void save()} className="h-8 rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40">{saving ? "Saving…" : "Publish changes"}</button>
         </div>
       </div>
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-sm text-rose-200"
-        >
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-sm text-emerald-200"
-        >
-          {notice}
-        </p>
-      )}
+      {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/5 px-3 py-2 text-sm text-rose-200">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-sm text-emerald-200">{notice}</p>}
 
-      <details className="group rounded-xl border border-border bg-eth-bg-2">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-          <div>
-            <span className="text-sm font-medium text-foreground">Editor command center</span>
-            <p className="mt-1 text-[11px] text-text-3">56+ quick actions for profile data, content, appearance and preview. Changes remain unsaved until you save.</p>
-          </div>
-          <span className="rounded-md border border-border px-2 py-1 text-[10px] text-text-3 group-open:hidden">Open tools</span>
-          <span className="hidden rounded-md border border-border px-2 py-1 text-[10px] text-text-3 group-open:inline">Close tools</span>
-        </summary>
-        <div className="grid gap-4 border-t border-border p-4">
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Profile utilities</h3>
-            <div className="flex flex-wrap gap-2">
-              {([
-                ["Copy profile URL", () => void copyValue(`https://ethereums.me/${draft.username}`)],
-                ["Copy username", () => void copyValue(draft.username)],
-                ["Copy display name", () => void copyValue(draft.displayName)],
-                ["Copy bio", () => void copyValue(draft.bio)],
-                ["Copy title", () => void copyValue(draft.title ?? "")],
-                ["Copy status", () => void copyValue(draft.status ?? "")],
-                ["Copy accent", () => void copyValue(draft.accent)],
-                ["Export editable JSON", exportEditableProfile],
-                ["Copy editable JSON", () => void copyValue(JSON.stringify(exportableProfile(), null, 2))],
-                ["Clear bio", () => set("bio", "")],
-                ["Trim bio whitespace", () => set("bio", draft.bio.trim().replace(/\s+/g, " "))],
-                ["Clear title", () => set("title", undefined)],
-                ["Clear status", () => set("status", undefined)],
-                ["Clear location", () => set("location", undefined)],
-                ["Clear category", () => set("category", "")],
-                ["Clear avatar", () => set("avatarUrl", undefined)],
-                ["Clear banner", () => set("bannerUrl", undefined)],
-                ["Clear background", () => set("background", undefined)],
-              ] as [string, () => void][]).map(([label, action]) => <ToolButton key={label} label={label} onClick={action} />)}
-            </div>
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Appearance presets</h3>
-            <div className="flex flex-wrap gap-2">
-              {[
-                ["Slate", "#758DEB"], ["Ice", "#94A6F4"], ["Mint", "#7FD1B9"],
-                ["Gold", "#E8B86B"], ["Lilac", "#D79BE8"], ["Silver", "#A0A2A9"],
-                ["Rose", "#E69AAE"], ["Cyan", "#75C9DE"], ["Lime", "#A9CF82"],
-                ["White", "#F2F2F2"], ["Red", "#D87979"], ["Violet", "#9C83E8"],
-              ].map(([name, color]) => <button key={name} type="button" onClick={() => set("accent", color)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-[11px] text-text-2 hover:text-foreground" aria-label={`Use ${name} accent`}><span className="size-3 rounded-full" style={{ background: color }} />{name}</button>)}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ToolButton label="Random accent" onClick={() => set("accent", ["#758DEB", "#94A6F4", "#7FD1B9", "#E8B86B", "#D79BE8", "#A0A2A9", "#E69AAE", "#75C9DE", "#A9CF82", "#F2F2F2", "#D87979", "#9C83E8"][Math.floor(Math.random() * 12)])} />
-              <ToolButton label="Default layout" onClick={() => set("layout", "default")} />
-              <ToolButton label="Portfolio layout" onClick={() => set("layout", "portfolio")} />
-              <ToolButton label="Minimal layout" onClick={() => set("layout", "minimal")} />
-              <ToolButton label="Public visibility" onClick={() => set("visibility", "public")} />
-              <ToolButton label="Unlisted visibility" onClick={() => set("visibility", "unlisted")} />
-              <ToolButton label="Hidden visibility" onClick={() => set("visibility", "hidden")} />
-              <ToolButton label="Reset appearance" onClick={() => { set("accent", "#758DEB"); set("layout", "default"); set("background", undefined); set("bannerUrl", undefined); }} />
-              <ToolButton label="Reset all effects" onClick={() => updateCustomization({ cursor: "default", cursorTrail: false, effect: "none", entrance: "fade" })} />
-            </div>
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Social link manager</h3>
-            <div className="flex flex-wrap gap-2">
-              <ToolButton label="Sort links A–Z" onClick={() => set("links", [...draft.links].sort((a, b) => a.title.localeCompare(b.title)))} />
-              <ToolButton label="Reverse link order" onClick={() => set("links", [...draft.links].reverse())} />
-              <ToolButton label="Remove empty links" onClick={() => set("links", draft.links.filter((item) => item.title.trim() || item.url.trim()))} />
-              <ToolButton label="Duplicate first link" onClick={() => { const first = draft.links[0]; if (first) set("links", [...draft.links, { ...first, id: crypto.randomUUID(), title: first.title ? `${first.title} copy` : "" }]); }} />
-              <ToolButton label="Add website link" onClick={() => addLink("website", "Website")} />
-              <ToolButton label="Add Discord link" onClick={() => addLink("discord", "Discord")} />
-              <ToolButton label="Add GitHub link" onClick={() => addLink("github", "GitHub")} />
-              <ToolButton label="Add Roblox link" onClick={() => addLink("roblox", "Roblox")} />
-              <ToolButton label="Copy links list" onClick={() => void copyValue(draft.links.map((item) => `${item.title}: ${item.url}`).join("\n"))} />
-            </div>
-            <p className="text-[10px] text-text-3">{draft.links.length}/30 links · {draft.links.filter((item) => item.title.trim() && item.url.trim()).length} complete</p>
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Project manager</h3>
-            <div className="flex flex-wrap gap-2">
-              <ToolButton label="Sort projects A–Z" onClick={() => set("projects", [...draft.projects].sort((a, b) => a.title.localeCompare(b.title)))} />
-              <ToolButton label="Reverse project order" onClick={() => set("projects", [...draft.projects].reverse())} />
-              <ToolButton label="Remove empty projects" onClick={() => set("projects", draft.projects.filter((item) => item.title.trim()))} />
-              <ToolButton label="Duplicate first project" onClick={() => { const first = draft.projects[0]; if (first) set("projects", [...draft.projects, { ...first, id: crypto.randomUUID(), slug: `${first.slug}-copy`, title: first.title ? `${first.title} copy` : "" }]); }} />
-              <ToolButton label="Add starter project" onClick={() => set("projects", [...draft.projects, { id: crypto.randomUUID(), slug: `project-${draft.projects.length + 1}`, title: "New project", summary: "A short description of what I built.", category: "Other", status: "Active", technologies: [], image: "" }])} />
-              <ToolButton label="Copy project titles" onClick={() => void copyValue(draft.projects.map((item) => item.title).join("\n"))} />
-            </div>
-            <p className="text-[10px] text-text-3">{draft.projects.length} projects · {draft.projects.filter((item) => item.title.trim()).length} with titles</p>
-          </section>
-          <section className="space-y-2">
-            <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Music, sounds and preview</h3>
-            <div className="flex flex-wrap gap-2">
-              <ToolButton label="Disable music" onClick={() => set("music", { enabled: false, src: draft.music?.src ?? null, volume: draft.music?.volume ?? 0.25 })} />
-              <ToolButton label="Music volume 0%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0 })} />
-              <ToolButton label="Music volume 25%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.25 })} />
-              <ToolButton label="Music volume 50%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.5 })} />
-              <ToolButton label="Music volume 75%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 0.75 })} />
-              <ToolButton label="Music volume 100%" onClick={() => set("music", { enabled: draft.music?.enabled ?? false, src: draft.music?.src ?? null, volume: 1 })} />
-              <ToolButton label="Disable click sounds" onClick={() => updateCustomization({ clickSound: "off", hoverSound: false })} />
-              <ToolButton label="Default cursor" onClick={() => updateCustomization({ cursor: "default", cursorTrail: false })} />
-              <ToolButton label="No visual effect" onClick={() => updateCustomization({ effect: "none" })} />
-              <ToolButton label="No entrance animation" onClick={() => updateCustomization({ entrance: "none" })} />
-              <ToolButton label="Desktop preview" onClick={() => setDevice("desktop")} />
-              <ToolButton label="Mobile preview" onClick={() => setDevice("mobile")} />
-              <ToolButton label="Reset music settings" onClick={() => set("music", { enabled: false, src: null, volume: 0.25 })} />
-              <ToolButton label="Reset customization" onClick={() => set("customization", { ...DEFAULT_PROFILE_CUSTOMIZATION })} />
-            </div>
-          </section>
-        </div>
-      </details>
-
-      <div className="grid gap-6 xl:grid-cols-[22rem_1fr]">
-        <div className="rounded-xl border border-border bg-eth-bg-2">
-          <div
-            role="tablist"
-            className="flex flex-wrap gap-4 border-b border-border px-4 text-xs"
-          >
-            {tabs.map((value) => (
-              <button
-                key={value}
-                role="tab"
-                aria-selected={tab === value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  "-mb-px border-b py-3 transition-colors",
-                  tab === value
-                    ? "border-foreground text-foreground"
-                    : "border-transparent text-text-3 hover:text-text-2",
-                )}
-              >
-                {value}
-              </button>
-            ))}
-          </div>
-          <div className="space-y-5 p-4">
-            {tab === "General" && (
-              <>
-                <TextField
-                  label="Username / profile URL"
-                  value={draft.username}
-                  onChange={(value) => set("username", value)}
-                />
-                <p className="-mt-3 text-[10px] leading-relaxed text-text-3">
-                  2–20 lowercase letters, numbers or underscores. Usernames are
-                  case-insensitive, unique and cannot use reserved route names.
-                </p>
-                <TextField
-                  label="Display name"
-                  value={draft.displayName}
-                  onChange={(value) => set("displayName", value)}
-                />
-
-                <section className="space-y-3 rounded-lg border border-border p-3">
-                  <h3 className="text-xs font-medium text-text-2">
-                    Profile picture
-                  </h3>
-                  <div className="flex items-center gap-3">
-                    {draft.avatarUrl ? (
-                      <img
-                        src={draft.avatarUrl}
-                        alt="Profile picture preview"
-                        className="size-16 rounded-full border border-border object-cover"
-                      />
-                    ) : (
-                      <div className="grid size-16 place-items-center rounded-full border border-dashed border-border text-[10px] text-text-3">
-                        No image
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                        disabled={!!uploading}
-                        onChange={(event) => {
-                          void uploadImage("avatar", event.target.files?.[0]);
-                          event.currentTarget.value = "";
-                        }}
-                        className="block w-full text-xs text-text-3 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1.5 file:text-xs file:text-foreground"
-                      />
-                      <TextField
-                        label="Or use an image URL"
-                        value={draft.avatarUrl ?? ""}
-                        onChange={(value) =>
-                          set("avatarUrl", value || undefined)
-                        }
-                      />
-                      {draft.avatarUrl && (
-                        <button
-                          type="button"
-                          onClick={() => set("avatarUrl", undefined)}
-                          className="text-xs text-rose-300"
-                        >
-                          Remove profile picture
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {uploading === "avatar" && (
-                    <p className="text-[11px] text-text-3">Uploading…</p>
-                  )}
-                </section>
-
-                <section className="space-y-3 rounded-lg border border-border p-3">
-                  <h3 className="text-xs font-medium text-text-2">
-                    Profile banner
-                  </h3>
-                  {draft.bannerUrl && (
-                    <img
-                      src={draft.bannerUrl}
-                      alt="Banner preview"
-                      className="h-24 w-full rounded-md border border-border object-cover"
-                    />
-                  )}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                    disabled={!!uploading}
-                    onChange={(event) => {
-                      void uploadImage("banner", event.target.files?.[0]);
-                      event.currentTarget.value = "";
-                    }}
-                    className="block w-full text-xs text-text-3 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1.5 file:text-xs file:text-foreground"
-                  />
-                  <TextField
-                    label="Or use a banner URL"
-                    value={draft.bannerUrl ?? ""}
-                    onChange={(value) => set("bannerUrl", value || undefined)}
-                  />
-                  {draft.bannerUrl && (
-                    <button
-                      type="button"
-                      onClick={() => set("bannerUrl", undefined)}
-                      className="text-xs text-rose-300"
-                    >
-                      Remove banner
-                    </button>
-                  )}
-                  {uploading === "banner" && (
-                    <p className="text-[11px] text-text-3">Uploading…</p>
-                  )}
-                </section>
-                <TextField
-                  label="Title"
-                  value={draft.title ?? ""}
-                  onChange={(value) => set("title", value || undefined)}
-                />
-                <TextField
-                  label="Status"
-                  value={draft.status ?? ""}
-                  onChange={(value) => set("status", value || undefined)}
-                />
-                <TextField
-                  label="Location"
-                  value={draft.location ?? ""}
-                  onChange={(value) => set("location", value || undefined)}
-                />
-                <TextField
-                  label="Category"
-                  value={draft.category}
-                  onChange={(value) => set("category", value)}
-                />
-                <label className="block">
-                  <span className="mb-1.5 block text-xs text-text-2">Bio</span>
-                  <textarea
-                    value={draft.bio}
-                    onChange={(event) => set("bio", event.target.value)}
-                    rows={4}
-                    maxLength={280}
-                    className="w-full resize-none rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-white/20"
-                  />
-                  <span className="mt-1 block text-right font-mono text-[10px] text-text-3">
-                    {draft.bio.length}/280
-                  </span>
-                </label>
-                <TextField
-                  label="Skills (comma separated)"
-                  value={draft.skills.join(", ")}
-                  onChange={(value) =>
-                    set(
-                      "skills",
-                      value
-                        .split(",")
-                        .map((item) => item.trim())
-                        .filter(Boolean)
-                        .slice(0, 40),
-                    )
-                  }
-                />
-                <fieldset>
-                  <legend className="mb-1.5 text-xs text-text-2">
-                    Visibility
-                  </legend>
-                  <div className="flex flex-wrap gap-1">
-                    {visibilities.map((value) => (
-                      <Choice
-                        key={value}
-                        active={draft.visibility === value}
-                        onClick={() => set("visibility", value)}
-                      >
-                        {value}
-                      </Choice>
-                    ))}
-                  </div>
-                </fieldset>
-              </>
-            )}
-            {tab === "Appearance" && (
-              <>
-                <fieldset>
-                  <legend className="mb-2 text-xs text-text-2">Layout</legend>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {layouts.map((layout) => (
-                      <button
-                        key={layout.id}
-                        type="button"
-                        aria-pressed={draft.layout === layout.id}
-                        onClick={() => set("layout", layout.id)}
-                        className={cn(
-                          "rounded-lg border p-2.5 text-left transition-colors",
-                          draft.layout === layout.id
-                            ? "border-white/20 bg-white/[0.06]"
-                            : "border-border hover:border-white/12",
-                        )}
-                      >
-                        <span className="block text-xs text-foreground">
-                          {layout.label}
-                        </span>
-                        <span className="block text-[10px] text-text-3">
-                          {layout.hint}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <fieldset>
-                  <legend className="mb-2 text-xs text-text-2">
-                    Accent color
-                  </legend>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {accents.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        aria-label={`Accent ${color}`}
-                        aria-pressed={draft.accent === color}
-                        onClick={() => set("accent", color)}
-                        className={cn(
-                          "size-7 rounded-full transition-transform",
-                          draft.accent === color &&
-                            "ring-2 ring-foreground ring-offset-2 ring-offset-eth-bg-2",
-                        )}
-                        style={{ background: color }}
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      aria-label="Custom accent color"
-                      value={draft.accent}
-                      onChange={(event) => set("accent", event.target.value)}
-                      className="size-8 cursor-pointer rounded border border-border bg-transparent"
-                    />
-                    <span className="font-mono text-[10px] text-text-3">
-                      {draft.accent}
-                    </span>
-                  </div>
-                </fieldset>
-                <fieldset>
-                  <legend className="mb-2 text-xs text-text-2">
-                    Background
-                  </legend>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {backgrounds.map((background) => (
-                      <button
-                        key={background ?? "none"}
-                        type="button"
-                        aria-label={
-                          background
-                            ? "Use image background"
-                            : "No background image"
-                        }
-                        aria-pressed={draft.background === background}
-                        onClick={() => set("background", background)}
-                        className={cn(
-                          "aspect-square overflow-hidden rounded-md border transition-colors",
-                          draft.background === background
-                            ? "border-foreground"
-                            : "border-border hover:border-white/20",
-                        )}
-                      >
-                        {background ? (
-                          <img
-                            src={cdn(background, 120)}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <span className="grid h-full place-items-center text-[10px] text-text-3">
-                            None
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                <section className="space-y-3 rounded-lg border border-border p-3">
-                  <h3 className="text-xs font-medium text-text-2">
-                    Custom background image
-                  </h3>
-                  {draft.background && (
-                    <img
-                      src={draft.background}
-                      alt="Background preview"
-                      className="h-24 w-full rounded-md border border-border object-cover"
-                    />
-                  )}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                    disabled={!!uploading}
-                    onChange={(event) => {
-                      void uploadImage("background", event.target.files?.[0]);
-                      event.currentTarget.value = "";
-                    }}
-                    className="block w-full text-xs text-text-3 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1.5 file:text-xs file:text-foreground"
-                  />
-                  <TextField
-                    label="Or use a background URL"
-                    value={draft.background ?? ""}
-                    onChange={(value) => set("background", value || undefined)}
-                  />
-                  {draft.background && (
-                    <button
-                      type="button"
-                      onClick={() => set("background", undefined)}
-                      className="text-xs text-rose-300"
-                    >
-                      Remove background
-                    </button>
-                  )}
-                  {uploading === "background" && (
-                    <p className="text-[11px] text-text-3">Uploading…</p>
-                  )}
-                </section>
-              </>
-            )}
-            {tab === "Content" && (
-              <>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-medium text-text-2">
-                    Social links
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      set("links", [
-                        ...draft.links,
-                        {
-                          id: crypto.randomUUID(),
-                          platform: "website",
-                          title: "",
-                          url: "",
-                        },
-                      ])
-                    }
-                    className="inline-flex items-center gap-1 text-xs text-text-2"
-                  >
-                    <Plus className="size-3" /> Add link
-                  </button>
-                </div>
-                {draft.links.map((link, index) => (
-                  <div
-                    key={link.id}
-                    className="space-y-2 rounded-lg border border-border p-3"
-                  >
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        aria-label="Remove link"
-                        onClick={() =>
-                          set(
-                            "links",
-                            draft.links.filter(
-                              (_, itemIndex) => itemIndex !== index,
-                            ),
-                          )
-                        }
-                      >
-                        <Trash2 className="size-3.5 text-text-3" />
-                      </button>
-                    </div>
-                    <label className="block space-y-1.5">
-                      <span className="block text-xs text-text-2">Platform</span>
-                      <select
-                        value={link.platform}
-                        onChange={(event) => set("links", draft.links.map((item, itemIndex) =>
-                          itemIndex === index ? {
-                            ...item,
-                            platform: event.target.value,
-                            title: item.title || (linkPlatforms.find(([id]) => id === event.target.value)?.[1] ?? "Link"),
-                          } : item,
-                        ))}
-                        className="h-9 w-full rounded-md border border-border bg-black/30 px-3 text-xs text-foreground outline-none focus:border-white/30"
-                      >
-                        {linkPlatforms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                      </select>
-                    </label>
-                    <TextField
-                      label="Label"
-                      value={link.title}
-                      onChange={(value) =>
-                        set(
-                          "links",
-                          draft.links.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, title: value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <TextField
-                      label="URL, username or invite code"
-                      value={link.url}
-                      onChange={(value) =>
-                        set(
-                          "links",
-                          draft.links.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, url: value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                ))}
-                <section className="space-y-3 rounded-lg border border-border p-3">
-                  <div>
-                    <h2 className="text-xs font-medium text-text-2">Discord server widget</h2>
-                    <p className="mt-1 text-[11px] leading-relaxed text-text-3">Embed your community server on your public profile. Enable Server Widget in Discord → Server Settings → Widget first.</p>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs text-text-2">
-                    <input
-                      type="checkbox"
-                      checked={draft.customization?.discordWidgetEnabled === true}
-                      onChange={(event) => updateCustomization({ discordWidgetEnabled: event.target.checked })}
-                      className="accent-[#758DEB]"
-                    />
-                    Show server widget on my profile
-                  </label>
-                  <TextField
-                    label="Discord server ID"
-                    value={draft.customization?.discordServerId ?? ""}
-                    onChange={(value) => updateCustomization({ discordServerId: value.replace(/\D/g, "").slice(0, 20) })}
-                  />
-                  <p className="text-[10px] text-text-3">Find it by enabling Developer Mode, then right-clicking your server and choosing Copy Server ID. The widget must be publicly enabled by a server admin.</p>
-                </section>
-                <div className="flex items-center justify-between pt-3">
-                  <h2 className="text-xs font-medium text-text-2">Projects</h2>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      set("projects", [
-                        ...draft.projects,
-                        {
-                          id: crypto.randomUUID(),
-                          slug: `project-${draft.projects.length + 1}`,
-                          title: "",
-                          summary: "",
-                          category: "Other",
-                          status: "Active",
-                          technologies: [],
-                          image: "",
-                        },
-                      ])
-                    }
-                    className="inline-flex items-center gap-1 text-xs text-text-2"
-                  >
-                    <Plus className="size-3" /> Add project
-                  </button>
-                </div>
-                {draft.projects.map((project, index) => (
-                  <div
-                    key={project.id}
-                    className="space-y-2 rounded-lg border border-border p-3"
-                  >
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        aria-label="Remove project"
-                        onClick={() =>
-                          set(
-                            "projects",
-                            draft.projects.filter(
-                              (_, itemIndex) => itemIndex !== index,
-                            ),
-                          )
-                        }
-                      >
-                        <Trash2 className="size-3.5 text-text-3" />
-                      </button>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="block text-xs text-text-2">
-                        Project artwork
-                      </label>
-                      {project.image && (
-                        <img
-                          src={project.image}
-                          alt="Project artwork preview"
-                          className="h-28 w-full rounded-lg border border-border object-cover"
-                        />
-                      )}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-                        disabled={!!uploading}
-                        onChange={(event) => {
-                          void uploadImage(
-                            "project",
-                            event.target.files?.[0],
-                            index,
-                          );
-                          event.currentTarget.value = "";
-                        }}
-                        className="block w-full text-xs text-text-3 file:mr-2 file:rounded-md file:border-0 file:bg-white/10 file:px-2 file:py-1.5 file:text-xs file:text-foreground"
-                      />
-                      {uploading === `project-${index}` && (
-                        <p className="text-[11px] text-text-3">
-                          Uploading artwork…
-                        </p>
-                      )}
-                    </div>
-                    <TextField
-                      label="Title"
-                      value={project.title}
-                      onChange={(value) =>
-                        set(
-                          "projects",
-                          draft.projects.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? {
-                                  ...item,
-                                  title: value,
-                                  slug:
-                                    value
-                                      .toLowerCase()
-                                      .trim()
-                                      .replace(/[^a-z0-9]+/g, "-")
-                                      .replace(/^-|-$/g, "") || item.slug,
-                                }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <TextField
-                      label="Summary"
-                      value={project.summary}
-                      onChange={(value) =>
-                        set(
-                          "projects",
-                          draft.projects.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, summary: value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <TextField
-                      label="Category"
-                      value={project.category}
-                      onChange={(value) =>
-                        set(
-                          "projects",
-                          draft.projects.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, category: value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <TextField
-                      label="Technologies (comma separated)"
-                      value={project.technologies.join(", ")}
-                      onChange={(value) =>
-                        set(
-                          "projects",
-                          draft.projects.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? {
-                                  ...item,
-                                  technologies: value
-                                    .split(",")
-                                    .map((part) => part.trim())
-                                    .filter(Boolean),
-                                }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <TextField
-                      label="Project URL"
-                      value={project.url ?? ""}
-                      onChange={(value) =>
-                        set(
-                          "projects",
-                          draft.projects.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, url: value || undefined }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                ))}
-              </>
-            )}
-            {tab === "Music" && (
-              <div className="space-y-5">
-                <div className="overflow-hidden rounded-xl border border-border bg-background/40">
-                  <div className="flex items-center justify-between gap-4 p-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-lg text-text-2">
-                        ♫
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">Profile soundtrack</p>
-                        <p className="mt-0.5 text-xs text-text-3">
-                          Play music on your public profile
-                        </p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex shrink-0 cursor-pointer items-center">
-                      <input
-                        type="checkbox"
-                        className="peer sr-only"
-                        checked={draft.music?.enabled ?? false}
-                        onChange={(event) =>
-                          set("music", {
-                            enabled: event.target.checked,
-                            src: draft.music?.src ?? null,
-                            volume: draft.music?.volume ?? 0.25,
-                          })
-                        }
-                      />
-                      <span className="h-6 w-11 rounded-full border border-white/[0.08] bg-white/[0.08] transition-colors peer-checked:border-[#758DEB]/50 peer-checked:bg-[#758DEB] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#758DEB]" />
-                      <span className="pointer-events-none absolute left-1 size-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
-                    </label>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-border bg-white/[0.02] px-4 py-2.5">
-                    <span className="text-[11px] text-text-3">
-                      {draft.music?.enabled ? "Music enabled" : "Music disabled"}
-                    </span>
-                    <span className="text-[11px] text-text-3">
-                      {draft.music?.src ? "Audio source added" : "No audio source"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs font-medium text-foreground">Audio source</p>
-                    <p className="mt-1 text-[11px] text-text-3">
-                      Upload a track or provide a direct audio URL.
-                    </p>
-                  </div>
-
-                  <label className={cn(
-                    "relative flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.14] bg-white/[0.025] px-4 py-5 text-center transition-colors hover:border-white/[0.28] hover:bg-white/[0.045]",
-                    uploading === "music" && "pointer-events-none opacity-60"
-                  )}>
-                    <input
-                      type="file"
-                      accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,audio/aac,audio/flac,audio/webm,.mp3,.m4a,.wav,.ogg,.aac,.flac,.webm"
-                      disabled={!!uploading}
-                      onChange={(event) => {
-                        void uploadImage("music", event.target.files?.[0]);
-                        event.currentTarget.value = "";
-                      }}
-                      className="sr-only"
-                    />
-                    <span className="mb-2 flex size-9 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.05] text-lg text-text-2">
-                      ↑
-                    </span>
-                    <span className="text-xs font-medium text-foreground">
-                      {uploading === "music" ? "Uploading audio…" : "Choose an audio file"}
-                    </span>
-                    <span className="mt-1 text-[11px] text-text-3">
-                      Click to browse your files · Maximum 15 MB
-                    </span>
-                  </label>
-
-                  <p className="text-[11px] leading-relaxed text-text-3">
-                    Supported formats: MP3, M4A, AAC, WAV, OGG, FLAC, and WebM.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <TextField
-                    label="Audio URL"
-                    value={draft.music?.src ?? ""}
-                    onChange={(value) =>
-                      set("music", {
-                        enabled: draft.music?.enabled ?? false,
-                        src: value || null,
-                        volume: draft.music?.volume ?? 0.25,
-                      })
-                    }
-                  />
-                  <p className="text-[11px] text-text-3">
-                    Use a direct link to an audio file.
-                  </p>
-                </div>
-
-                {draft.music?.src && (
-                  <div className="space-y-2 rounded-xl border border-border bg-background/40 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-foreground">Track preview</span>
-                      <span className="text-[10px] text-text-3">Unsaved changes included</span>
-                    </div>
-                    <audio
-                      controls
-                      preload="none"
-                      src={draft.music.src}
-                      className="h-9 w-full"
-                    />
-                  </div>
-                )}
-
-                <div className="rounded-xl border border-border bg-background/40 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-medium text-foreground">Playback volume</p>
-                      <p className="mt-1 text-[11px] text-text-3">
-                        Set the default profile music volume.
-                      </p>
-                    </div>
-                    <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 font-mono text-xs tabular-nums text-foreground">
-                      {Math.round((draft.music?.volume ?? 0.25) * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={Math.round((draft.music?.volume ?? 0.25) * 100)}
-                    onChange={(event) =>
-                      set("music", {
-                        enabled: draft.music?.enabled ?? false,
-                        src: draft.music?.src ?? null,
-                        volume: Number(event.target.value) / 100,
-                      })
-                    }
-                    className="mt-4 block w-full cursor-pointer accent-[#758DEB]"
-                  />
-                  <div className="mt-1 flex justify-between text-[10px] text-text-3">
-                    <span>Silent</span>
-                    <span>Maximum</span>
-                  </div>
-                </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-eth-bg-2">
+          <div className="grid min-h-[680px] lg:grid-cols-[12rem_minmax(0,1fr)]">
+            <nav aria-label="Profile editor categories" className="border-b border-border bg-black/[0.12] p-2 lg:border-b-0 lg:border-r">
+              <div className="mb-3 px-2 pt-2">
+                <p className="text-[10px] font-semibold tracking-[0.18em] text-text-3">WORKSPACE</p>
+                <p className="mt-1 text-xs text-text-2">20 editor categories</p>
               </div>
-            )}
-            {tab === "Sounds" && (
-              <CustomizationSection
-                title="Interface sounds"
-                description="Small synthesized sounds on profile links and buttons. Audio starts only after a visitor interacts with the page."
-              >
-                <label className="block text-xs text-text-2">
-                  Click sound
-                  <select
-                    value={draft.customization?.clickSound ?? "off"}
-                    onChange={(event) =>
-                      updateCustomization({
-                        clickSound: event.target
-                          .value as ProfileCustomization["clickSound"],
-                      })
-                    }
-                    className="mt-1.5 h-9 w-full rounded-lg border border-border bg-black px-3 text-sm text-white"
-                  >
-                    <option value="off">Off</option>
-                    <option value="soft">Soft tap</option>
-                    <option value="click">Clean click</option>
-                    <option value="pop">Pop</option>
-                    <option value="retro">Retro</option>
-                  </select>
-                </label>
-                <label className="block text-xs text-text-2">
-                  Sound volume{" "}
-                  <span className="ml-2 font-mono text-text-3">
-                    {Math.round(
-                      (draft.customization?.soundVolume ?? 0.35) * 100,
-                    )}
-                    %
-                  </span>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={Math.round(
-                      (draft.customization?.soundVolume ?? 0.35) * 100,
-                    )}
-                    onChange={(event) =>
-                      updateCustomization({
-                        soundVolume: Number(event.target.value) / 100,
-                      })
-                    }
-                    className="mt-3 block w-full accent-white"
-                  />
-                </label>
-                <ToggleRow
-                  label="Hover sounds"
-                  checked={draft.customization?.hoverSound ?? false}
-                  onChange={(checked) =>
-                    updateCustomization({ hoverSound: checked })
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    previewClickSound(
-                      draft.customization?.clickSound ?? "soft",
-                      draft.customization?.soundVolume ?? 0.35,
-                    )
-                  }
-                  className="h-8 rounded-md border border-border px-3 text-xs text-white hover:bg-white/5"
-                >
-                  Preview sound
-                </button>
-              </CustomizationSection>
-            )}
-            {tab === "Cursor" && (
-              <CustomizationSection
-                title="Cursor"
-                description="Keep the pointer clean or add a subtle custom treatment."
-              >
-                <ChoiceGroup
-                  label="Cursor style"
-                  value={draft.customization?.cursor ?? "default"}
-                  options={[
-                    ["default", "Default"],
-                    ["crosshair", "Crosshair"],
-                    ["glow", "Glow"],
-                  ]}
-                  onChange={(value) =>
-                    updateCustomization({
-                      cursor: value as ProfileCustomization["cursor"],
-                    })
-                  }
-                />
-                <ToggleRow
-                  label="Cursor trail"
-                  checked={draft.customization?.cursorTrail ?? false}
-                  onChange={(checked) =>
-                    updateCustomization({ cursorTrail: checked })
-                  }
-                />
-              </CustomizationSection>
-            )}
-            {tab === "Effects" && (
-              <CustomizationSection
-                title="Visual treatment"
-                description="One restrained layer at a time. Effects stay behind content and never block interaction."
-              >
-                <ChoiceGroup
-                  label="Profile effect"
-                  value={draft.customization?.effect ?? "none"}
-                  options={[
-                    ["none", "None"],
-                    ["glow", "Soft glow"],
-                    ["scanlines", "Scanlines"],
-                    ["grain", "Film grain"],
-                  ]}
-                  onChange={(value) =>
-                    updateCustomization({
-                      effect: value as ProfileCustomization["effect"],
-                    })
-                  }
-                />
-              </CustomizationSection>
-            )}
-            {tab === "Entrance" && (
-              <CustomizationSection
-                title="Entrance animation"
-                description="Choose how the profile content appears when a visitor opens the page."
-              >
-                <ChoiceGroup
-                  label="Animation"
-                  value={draft.customization?.entrance ?? "fade"}
-                  options={[
-                    ["none", "None"],
-                    ["fade", "Fade"],
-                    ["rise", "Rise"],
-                    ["glitch", "Glitch"],
-                  ]}
-                  onChange={(value) =>
-                    updateCustomization({
-                      entrance: value as ProfileCustomization["entrance"],
-                    })
-                  }
-                />
-              </CustomizationSection>
-            )}
-          </div>
-        </div>
+              <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+                {editorGroups.map((group) => (
+                  <div key={group.label} className="shrink-0 lg:mb-3">
+                    <p className="hidden px-2 pb-1.5 pt-2 text-[9px] font-semibold tracking-[0.16em] text-text-3 lg:block">{group.label}</p>
+                    <div className="flex gap-1 lg:flex-col">
+                      {group.items.map(([id, label], index) => (
+                        <button key={id} type="button" aria-current={activeCategory === id ? "page" : undefined} onClick={() => setActiveCategory(id)} className={cn("flex min-h-8 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 text-left text-[11px] transition-colors lg:w-full", activeCategory === id ? "bg-white/[0.09] text-foreground ring-1 ring-inset ring-white/[0.08]" : "text-text-3 hover:bg-white/[0.04] hover:text-text-2")}>
+                          <span className={cn("size-1.5 shrink-0 rounded-full", activeCategory === id ? "bg-[#94A6F4]" : "bg-white/15")} />
+                          <span>{label}</span>
+                          {activeCategory === id && <span className="ml-auto hidden text-[10px] text-text-3 lg:inline">›</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 hidden rounded-lg border border-border/70 p-2.5 lg:block">
+                <p className="text-[10px] font-medium text-text-2">Quick status</p>
+                <p className="mt-1 text-[10px] leading-relaxed text-text-3">{dirty ? "Your edits are local until you publish." : "Your profile is up to date."}</p>
+              </div>
+            </nav>
 
-        <div className="min-w-0 rounded-xl border border-border bg-eth-bg-2">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-            <span className="text-xs text-text-3">
-              Live preview · unsaved changes included
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-label="Desktop preview"
-                aria-pressed={device === "desktop"}
-                onClick={() => setDevice("desktop")}
-                className={cn(
-                  "rounded p-1.5",
-                  device === "desktop"
-                    ? "bg-white/[0.08] text-foreground"
-                    : "text-text-3",
-                )}
-              >
-                <Monitor className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Mobile preview"
-                aria-pressed={device === "mobile"}
-                onClick={() => setDevice("mobile")}
-                className={cn(
-                  "rounded p-1.5",
-                  device === "mobile"
-                    ? "bg-white/[0.08] text-foreground"
-                    : "text-text-3",
-                )}
-              >
-                <Smartphone className="size-3.5" />
-              </button>
-              <Link
-                to="/$username"
-                params={{ username: draft.username }}
-                target="_blank"
-                className="ml-2 inline-flex items-center gap-1 text-xs text-text-2 hover:text-foreground"
+            <div className="min-w-0 p-4 sm:p-5">
+              {activeCategory === "identity" && <EditorPanel title="Identity" description="The details people recognize you by. Your username is also your public profile address.">
+                <TextField label="Username / profile URL" value={draft.username} onChange={(value) => set("username", value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20))} />
+                <p className="-mt-3 text-[10px] text-text-3">2–20 lowercase letters, numbers or underscores. Your address: ethereums.me/{draft.username}</p>
+                <TextField label="Display name" value={draft.displayName} onChange={(value) => set("displayName", value.slice(0, 40))} />
+                <TextField label="Profile title" value={draft.title ?? ""} onChange={(value) => set("title", value || undefined)} />
+                <div className="flex flex-wrap gap-2"><ToolButton label="Copy profile URL" onClick={() => void copyValue("https://ethereums.me/" + draft.username)} /><ToolButton label="Copy identity" onClick={() => void copyValue(draft.displayName + " (@" + draft.username + ")")} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "avatar" && <EditorPanel title="Avatar" description="Set the image that represents you across ETH. Animated GIFs are supported.">
+                <div className="flex items-center gap-4 rounded-xl border border-border bg-background/30 p-3">
+                  {draft.avatarUrl ? <img src={draft.avatarUrl} alt="Avatar preview" className="size-20 rounded-full border border-border object-cover" /> : <div className="grid size-20 place-items-center rounded-full border border-dashed border-border text-[10px] text-text-3">No avatar</div>}
+                  <div className="min-w-0 flex-1"><p className="text-xs font-medium text-foreground">Live avatar preview</p><p className="mt-1 break-all text-[10px] text-text-3">{draft.avatarUrl || "Upload an image or paste a URL."}</p></div>
+                </div>
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("avatar", event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "avatar" ? "Uploading…" : "Choose avatar file"}</span><span className="mt-1 block text-[10px] text-text-3">PNG · JPG · WebP · GIF · AVIF</span></label>
+                <TextField label="Avatar image URL" value={draft.avatarUrl ?? ""} onChange={(value) => set("avatarUrl", value || undefined)} />
+                <div className="flex flex-wrap gap-2"><ToolButton label="Remove avatar" onClick={() => set("avatarUrl", undefined)} /><ToolButton label="Copy image URL" onClick={() => void copyValue(draft.avatarUrl ?? "")} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "banner" && <EditorPanel title="Profile banner" description="Give the top of your profile its own visual identity.">
+                {draft.bannerUrl ? <img src={draft.bannerUrl} alt="Banner preview" className="h-32 w-full rounded-lg border border-border object-cover" /> : <div className="grid h-32 place-items-center rounded-lg border border-dashed border-border text-xs text-text-3">No banner selected</div>}
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("banner", event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "banner" ? "Uploading…" : "Upload banner artwork"}</span><span className="mt-1 block text-[10px] text-text-3">Wide images work best · GIF supported</span></label>
+                <TextField label="Banner image URL" value={draft.bannerUrl ?? ""} onChange={(value) => set("bannerUrl", value || undefined)} />
+                <div className="flex flex-wrap gap-2"><ToolButton label="Remove banner" onClick={() => set("bannerUrl", undefined)} /><ToolButton label="Copy banner URL" onClick={() => void copyValue(draft.bannerUrl ?? "")} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "bio" && <EditorPanel title="About me" description="Write a short introduction. Keep it readable and make it sound like you.">
+                <label className="block"><textarea value={draft.bio} onChange={(event) => set("bio", event.target.value.slice(0, 280))} rows={8} maxLength={280} placeholder="A little about yourself…" className="w-full resize-y rounded-lg border border-border bg-background/60 px-3 py-3 text-sm leading-relaxed outline-none focus:border-white/20" /><span className="mt-1 flex justify-between font-mono text-[10px] text-text-3"><span>{draft.bio.trim() ? draft.bio.trim().split(/\s+/).length + " words" : "Start writing"}</span><span>{draft.bio.length}/280</span></span></label>
+                <div className="flex flex-wrap gap-2"><ToolButton label="Trim extra spaces" onClick={() => set("bio", draft.bio.trim().replace(/\s+/g, " "))} /><ToolButton label="Remove line breaks" onClick={() => set("bio", draft.bio.replace(/\s*\n\s*/g, " "))} /><ToolButton label="Clear bio" onClick={() => set("bio", "")} /><ToolButton label="Copy bio" onClick={() => void copyValue(draft.bio)} /></div>
+                <div className="rounded-lg border border-border p-3"><p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-text-3">Live text preview</p><p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-text-2">{draft.bio || "Your bio will appear here."}</p></div>
+              </EditorPanel>}
+
+              {activeCategory === "status" && <EditorPanel title="Status & details" description="Add a small signal about what you're doing and where you're based.">
+                <TextField label="Current status" value={draft.status ?? ""} onChange={(value) => set("status", value.slice(0, 60) || undefined)} />
+                <div className="flex flex-wrap gap-2">{["Building something", "Available", "Busy", "Away", "Creating", "Do not disturb"].map((value) => <ToolButton key={value} label={value} onClick={() => set("status", value)} />)}</div>
+                <TextField label="Location" value={draft.location ?? ""} onChange={(value) => set("location", value.slice(0, 60) || undefined)} />
+                <TextField label="Profile category" value={draft.category} onChange={(value) => set("category", value.slice(0, 40))} />
+                <div className="flex flex-wrap gap-2"><ToolButton label="Clear status" onClick={() => set("status", undefined)} /><ToolButton label="Clear location" onClick={() => set("location", undefined)} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "skills" && <EditorPanel title="Skills & interests" description="Manage the tags that describe what you do. Separate items with commas.">
+                <TextField label="Skills" value={draft.skills.join(", ")} onChange={(value) => set("skills", value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 40))} />
+                <div className="flex flex-wrap gap-2"><ToolButton label="Sort A–Z" onClick={() => set("skills", [...draft.skills].sort((a,b) => a.localeCompare(b)))} /><ToolButton label="Remove duplicates" onClick={() => set("skills", [...new Map(draft.skills.map((skill) => [skill.toLowerCase(), skill])).values()])} /><ToolButton label="Trim all tags" onClick={() => set("skills", draft.skills.map((skill) => skill.trim()).filter(Boolean))} /><ToolButton label="Clear all skills" onClick={() => set("skills", [])} /></div>
+                <div className="rounded-lg border border-border p-3"><div className="mb-2 flex items-center justify-between"><span className="text-[10px] font-medium uppercase tracking-wider text-text-3">Your skill tags</span><span className="font-mono text-[10px] text-text-3">{draft.skills.length}/40</span></div><div className="flex flex-wrap gap-1.5">{draft.skills.map((skill, index) => <button key={skill + index} type="button" onClick={() => set("skills", draft.skills.filter((_, itemIndex) => itemIndex !== index))} title="Remove skill" className="rounded-full border border-border px-2.5 py-1 text-[10px] text-text-2 hover:border-rose-400/40 hover:text-rose-200">{skill} ×</button>)}</div></div>
+              </EditorPanel>}
+
+              {activeCategory === "privacy" && <EditorPanel title="Privacy & visibility" description="Control whether people can discover your profile by its public address.">
+                <ChoiceGroup label="Profile visibility" value={draft.visibility} options={[["public","Public"],["unlisted","Unlisted"],["hidden","Hidden"],["disabled","Disabled"],["draft","Draft"]]} onChange={(value) => set("visibility", value as Visibility)} />
+                <div className="rounded-lg border border-border bg-background/30 p-3"><p className="text-xs font-medium text-foreground">{draft.visibility === "public" ? "Public profile" : draft.visibility === "unlisted" ? "Unlisted profile" : draft.visibility === "hidden" ? "Hidden profile" : draft.visibility === "disabled" ? "Disabled profile" : "Draft profile"}</p><p className="mt-1 text-[11px] leading-relaxed text-text-3">{draft.visibility === "public" ? "Your profile can be discovered and opened by visitors." : draft.visibility === "unlisted" ? "People with your direct link can reach your profile, but it is not listed publicly." : "Your profile is not presented as a normal public profile."}</p></div>
+                <ToolButton label="Set profile public" onClick={() => set("visibility", "public")} />
+              </EditorPanel>}
+
+              {activeCategory === "layout" && <EditorPanel title="Profile layout" description="Choose the structure that best fits how you want to present yourself.">
+                <div className="grid gap-2">{layouts.map((layout) => <button key={layout.id} type="button" aria-pressed={draft.layout === layout.id} onClick={() => set("layout", layout.id)} className={cn("rounded-lg border p-4 text-left transition-colors", draft.layout === layout.id ? "border-[#758DEB]/50 bg-[#758DEB]/[0.08]" : "border-border hover:bg-white/[0.03]")}><span className="flex items-center justify-between text-sm font-medium text-foreground">{layout.label}{draft.layout === layout.id && <span className="text-[10px] text-[#94A6F4]">SELECTED</span>}</span><span className="mt-1 block text-xs text-text-3">{layout.hint}</span></button>)}</div>
+              </EditorPanel>}
+
+              {activeCategory === "accent" && <EditorPanel title="Color system" description="Set the accent that carries through interactive details on your profile.">
+                <div className="flex items-center gap-3 rounded-lg border border-border p-3"><input type="color" aria-label="Custom accent color" value={draft.accent} onChange={(event) => set("accent", event.target.value)} className="size-12 cursor-pointer rounded-lg border-0 bg-transparent" /><div><p className="text-xs font-medium text-foreground">Custom accent</p><p className="mt-1 font-mono text-xs text-text-3">{draft.accent.toUpperCase()}</p></div></div>
+                <div className="grid grid-cols-4 gap-2">{[["Ice","#94A6F4"],["Slate","#758DEB"],["Mint","#7FD1B9"],["Gold","#E8B86B"],["Lilac","#D79BE8"],["Silver","#A0A2A9"],["Rose","#E69AAE"],["Cyan","#75C9DE"],["Lime","#A9CF82"],["White","#F2F2F2"],["Red","#D87979"],["Violet","#9C83E8"],["Amber","#D99A54"],["Sky","#65A9E8"],["Coral","#E58D7D"],["Mono","#D0D0D0"]].map(([name,color]) => <button key={name} type="button" onClick={() => set("accent",color)} className={cn("flex items-center gap-2 rounded-md border px-2 py-2 text-[10px]",draft.accent.toLowerCase() === color.toLowerCase() ? "border-foreground bg-white/[0.06]" : "border-border")}><span className="size-3 rounded-full" style={{background:color}} />{name}</button>)}</div>
+                <div className="flex flex-wrap gap-2"><ToolButton label="Randomize accent" onClick={() => set("accent",["#758DEB","#94A6F4","#7FD1B9","#E8B86B","#D79BE8","#A0A2A9","#E69AAE","#75C9DE","#A9CF82","#F2F2F2","#D87979","#9C83E8","#D99A54","#65A9E8","#E58D7D","#D0D0D0"][Math.floor(Math.random()*16)])} /><ToolButton label="Copy hex code" onClick={() => void copyValue(draft.accent)} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "background" && <EditorPanel title="Background" description="Choose a preset or bring your own artwork.">
+                <div className="grid grid-cols-3 gap-2">{backgrounds.map((background) => <button key={background ?? "none"} type="button" aria-pressed={draft.background === background} onClick={() => set("background", background)} className={cn("aspect-video overflow-hidden rounded-lg border", draft.background === background ? "border-foreground" : "border-border")}>{background ? <img src={cdn(background,240)} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-[10px] text-text-3">No image</span>}</button>)}</div>
+                {draft.background && <img src={draft.background} alt="Current background" className="h-28 w-full rounded-lg border border-border object-cover" />}
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("background",event.target.files?.[0]); event.currentTarget.value=""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "background" ? "Uploading…" : "Upload custom background"}</span><span className="mt-1 block text-[10px] text-text-3">Use your own image or GIF</span></label>
+                <TextField label="Background image URL" value={draft.background ?? ""} onChange={(value) => set("background",value || undefined)} />
+                <ToolButton label="Remove background" onClick={() => set("background",undefined)} />
+              </EditorPanel>}
+
+              {activeCategory === "links" && <EditorPanel title="Social links" description="Build your link collection. Reorder cards to control how visitors encounter them.">
+                <div className="flex items-center justify-between"><span className="text-xs text-text-2">{draft.links.length}/30 links · {draft.links.filter((item) => item.title.trim() && item.url.trim()).length} complete</span><button type="button" disabled={draft.links.length >= 30} onClick={() => addLink("website","Website")} className="rounded-md border border-border px-2.5 py-1.5 text-[11px] text-foreground disabled:opacity-40"><Plus className="mr-1 inline size-3" />Add link</button></div>
+                {draft.links.map((link,index) => <div key={link.id} className="space-y-2 rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span className="text-[10px] font-medium text-text-3">LINK {String(index+1).padStart(2,"0")}</span><div className="flex gap-1"><button type="button" disabled={index===0} onClick={() => set("links",moveItem(draft.links,index,-1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↑</button><button type="button" disabled={index===draft.links.length-1} onClick={() => set("links",moveItem(draft.links,index,1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↓</button><button type="button" onClick={() => set("links",draft.links.filter((_,i)=>i!==index))} className="rounded border border-border px-2 py-1 text-[10px] text-rose-200">Remove</button></div></div><label className="block text-[10px] text-text-3">Platform<select value={link.platform} onChange={(event) => set("links",draft.links.map((item,i)=>i===index?{...item,platform:event.target.value,title:item.title || (linkPlatforms.find(([id])=>id===event.target.value)?.[1] ?? "Link")}:item))} className="mt-1 h-9 w-full rounded-md border border-border bg-black/30 px-3 text-xs text-foreground">{linkPlatforms.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><TextField label="Link label" value={link.title} onChange={(value)=>set("links",draft.links.map((item,i)=>i===index?{...item,title:value}:item))} /><TextField label="URL or username" value={link.url} onChange={(value)=>set("links",draft.links.map((item,i)=>i===index?{...item,url:value}:item))} /><p className="text-[10px] text-text-3">{link.url && !/^(https?:\/\/|mailto:|discord\.gg\/)/i.test(link.url) ? "Tip: add https:// for a full web address." : link.url ? "Address looks ready." : "Add a destination to complete this link."}</p></div>)}
+                <div className="flex flex-wrap gap-2">{[["discord","Discord"],["github","GitHub"],["roblox","Roblox"],["youtube","YouTube"],["twitch","Twitch"],["spotify","Spotify"]].map(([id,label])=><ToolButton key={id} label={"Add "+label} onClick={()=>addLink(id,label)} />)}</div>
+                <ToolButton label="Copy all links" onClick={()=>void copyValue(draft.links.map((item)=>item.title+": "+item.url).join("\n"))} />
+              </EditorPanel>}
+
+              {activeCategory === "projects" && <EditorPanel title="Projects & work" description="Show what you've made. Feature your strongest work and keep the order intentional.">
+                <div className="flex items-center justify-between"><span className="text-xs text-text-2">{draft.projects.length} projects</span><button type="button" disabled={draft.projects.length>=20} onClick={()=>set("projects",[...draft.projects,{id:crypto.randomUUID(),slug:"project-"+(draft.projects.length+1),title:"",summary:"",category:"Other",status:"In development",technologies:[],image:""}])} className="rounded-md border border-border px-2.5 py-1.5 text-[11px] disabled:opacity-40"><Plus className="mr-1 inline size-3"/>Add project</button></div>
+                {draft.projects.map((project,index)=><div key={project.id} className="space-y-2 rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span className="text-[10px] text-text-3">PROJECT {index+1}</span><div className="flex gap-1"><button type="button" disabled={index===0} onClick={()=>set("projects",moveItem(draft.projects,index,-1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↑</button><button type="button" disabled={index===draft.projects.length-1} onClick={()=>set("projects",moveItem(draft.projects,index,1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↓</button><button type="button" onClick={()=>set("projects",draft.projects.filter((_,i)=>i!==index))} className="rounded border border-border px-2 py-1 text-[10px] text-rose-200">Remove</button></div></div><TextField label="Project name" value={project.title} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,title:value,slug:value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||item.slug}:item))} /><TextField label="Description" value={project.summary} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,summary:value}:item))} /><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-text-3">Status<select value={project.status} onChange={(event)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,status:event.target.value as Project["status"]}:item))} className="mt-1 h-9 w-full rounded-md border border-border bg-black/30 px-2 text-xs text-foreground"><option>In development</option><option>Active</option><option>Completed</option><option>Archived</option></select></label><label className="flex items-end gap-2 pb-2 text-[11px] text-text-2"><input type="checkbox" checked={project.featured===true} onChange={(event)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,featured:event.target.checked}:item))} className="accent-white"/>Featured work</label></div><TextField label="Category" value={project.category} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,category:value}:item))} /><TextField label="Tools / technologies (comma separated)" value={project.technologies.join(", ")} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,technologies:value.split(",").map((part)=>part.trim()).filter(Boolean)}:item))} /><TextField label="Project URL" value={project.url??""} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,url:value||undefined}:item))} /><TextField label="Artwork URL" value={project.image} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,image:value}:item))} /><label className="block text-[10px] text-text-3">Upload artwork<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event)=>{void uploadImage("project",event.target.files?.[0],index);event.currentTarget.value="";}} className="mt-1 block w-full text-xs"/></label></div>)}
+                <div className="flex flex-wrap gap-2"><ToolButton label="Sort projects A–Z" onClick={()=>set("projects",[...draft.projects].sort((a,b)=>a.title.localeCompare(b.title)))} /><ToolButton label="Copy project list" onClick={()=>void copyValue(draft.projects.map((item)=>item.title).join("\n"))} /></div>
+              </EditorPanel>}
+
+              {activeCategory === "community" && <EditorPanel title="Community connection" description="Connect a Discord server widget to your public profile. The server must have its widget enabled by an administrator.">
+                <ToggleRow label="Show Discord server widget" checked={draft.customization?.discordWidgetEnabled===true} onChange={(checked)=>updateCustomization({discordWidgetEnabled:checked})} />
+                <TextField label="Discord server ID" value={draft.customization?.discordServerId??""} onChange={(value)=>updateCustomization({discordServerId:value.replace(/\D/g,"").slice(0,20)})} />
+                <div className="rounded-lg border border-border p-3 text-[11px] leading-relaxed text-text-3">In Discord, enable Developer Mode in Advanced settings, right-click your server and choose Copy Server ID. Then enable Server Widget under Server Settings → Widget.</div>
+                <ToolButton label="Copy server ID" onClick={()=>void copyValue(draft.customization?.discordServerId??"")} />
+              </EditorPanel>}
+
+              {activeCategory === "music" && <EditorPanel title="Profile music" description="Add a soundtrack to your page. Visitors may need to interact with the page before audio can play.">
+                <ToggleRow label="Enable profile music" checked={draft.music?.enabled??false} onChange={(checked)=>set("music",{enabled:checked,src:draft.music?.src??null,volume:draft.music?.volume??0.25})} />
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2"><input type="file" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,audio/aac,audio/flac,audio/webm,.mp3,.m4a,.wav,.ogg,.aac,.flac,.webm" disabled={!!uploading} onChange={(event)=>{void uploadImage("music",event.target.files?.[0]);event.currentTarget.value="";}} className="sr-only"/><span className="font-medium text-foreground">{uploading==="music"?"Uploading…":"Upload audio track"}</span><span className="mt-1 block text-[10px] text-text-3">MP3 · M4A · WAV · OGG · AAC · FLAC · WebM · 15 MB max</span></label>
+                <TextField label="Direct audio URL" value={draft.music?.src??""} onChange={(value)=>set("music",{enabled:draft.music?.enabled??false,src:value||null,volume:draft.music?.volume??0.25})} />
+                {draft.music?.src && <div className="rounded-lg border border-border p-3"><p className="mb-2 text-xs font-medium text-text-2">Track preview</p><audio controls preload="none" src={draft.music.src} className="h-9 w-full"/></div>}
+                <div className="space-y-2 rounded-lg border border-border p-3"><div className="flex justify-between text-xs"><span className="text-text-2">Default playback level</span><span className="font-mono text-foreground">{Math.round((draft.music?.volume??0.25)*100)}%</span></div><input type="range" min="0" max="100" value={Math.round((draft.music?.volume??0.25)*100)} onChange={(event)=>set("music",{enabled:draft.music?.enabled??false,src:draft.music?.src??null,volume:Number(event.target.value)/100})} className="w-full accent-[#758DEB]"/><div className="flex justify-between text-[10px] text-text-3"><span>Silent</span><span>Full</span></div></div>
+                <ToolButton label="Remove track" onClick={()=>set("music",{enabled:false,src:null,volume:draft.music?.volume??0.25})} />
+              </EditorPanel>}
+
+              {activeCategory === "sounds" && <EditorPanel title="Sound design" description="Customize the tiny interaction sounds visitors hear when using your profile.">
+                <ChoiceGroup label="Click sound" value={draft.customization?.clickSound??"off"} options={[["off","Off"],["soft","Soft tap"],["click","Clean click"],["pop","Pop"],["retro","Retro"]]} onChange={(value)=>updateCustomization({clickSound:value as ProfileCustomization["clickSound"]})} />
+                <div className="space-y-2"><div className="flex justify-between text-xs"><span className="text-text-2">Sound level</span><span className="font-mono text-text-2">{Math.round((draft.customization?.soundVolume??0.35)*100)}%</span></div><input type="range" min="0" max="100" value={Math.round((draft.customization?.soundVolume??0.35)*100)} onChange={(event)=>updateCustomization({soundVolume:Number(event.target.value)/100})} className="w-full accent-white"/></div>
+                <ToggleRow label="Play sounds on hover" checked={draft.customization?.hoverSound??false} onChange={(checked)=>updateCustomization({hoverSound:checked})} />
+                <button type="button" onClick={()=>previewClickSound(draft.customization?.clickSound??"soft",draft.customization?.soundVolume??0.35)} className="h-9 rounded-md border border-border px-3 text-xs text-foreground hover:bg-white/[0.05]">▶ Preview current sound</button>
+              </EditorPanel>}
+
+              {activeCategory === "cursor" && <EditorPanel title="Cursor" description="Choose a pointer treatment for visitors viewing your profile.">
+                <ChoiceGroup label="Cursor style" value={draft.customization?.cursor??"default"} options={[["default","System"],["crosshair","Crosshair"],["glow","Glow"]]} onChange={(value)=>updateCustomization({cursor:value as ProfileCustomization["cursor"]})} />
+                <ToggleRow label="Enable cursor trail" checked={draft.customization?.cursorTrail??false} onChange={(checked)=>updateCustomization({cursorTrail:checked})} />
+              </EditorPanel>}
+
+              {activeCategory === "effects" && <EditorPanel title="Visual effects" description="Add atmosphere without making your profile harder to read.">
+                <ChoiceGroup label="Profile treatment" value={draft.customization?.effect??"none"} options={[["none","Clean"],["glow","Soft glow"],["scanlines","Scanlines"],["grain","Film grain"]]} onChange={(value)=>updateCustomization({effect:value as ProfileCustomization["effect"]})} />
+                <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-text-2">Effect guidance</p><p className="mt-1 text-[11px] leading-relaxed text-text-3">Keep effects subtle. Your profile content and links should remain easy to read and use.</p></div>
+              </EditorPanel>}
+
+              {activeCategory === "animation" && <EditorPanel title="Entrance animation" description="Control how your profile content appears when someone opens your page.">
+                <ChoiceGroup label="Entrance motion" value={draft.customization?.entrance??"fade"} options={[["none","Instant"],["fade","Fade"],["rise","Rise"],["glitch","Glitch"]]} onChange={(value)=>updateCustomization({entrance:value as ProfileCustomization["entrance"]})} />
+              </EditorPanel>}
+
+              {activeCategory === "preview" && <EditorPanel title="Responsive preview" description="Check how your profile reads at different screen sizes before publishing.">
+                <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={device==="desktop"} onClick={()=>setDevice("desktop")} className={cn("rounded-lg border p-4 text-center",device==="desktop"?"border-[#758DEB]/50 bg-[#758DEB]/[0.08]":"border-border")}><Monitor className="mx-auto mb-2 size-5"/><span className="text-xs">Desktop</span></button><button type="button" aria-pressed={device==="mobile"} onClick={()=>setDevice("mobile")} className={cn("rounded-lg border p-4 text-center",device==="mobile"?"border-[#758DEB]/50 bg-[#758DEB]/[0.08]":"border-border")}><Smartphone className="mx-auto mb-2 size-5"/><span className="text-xs">Mobile</span></button></div>
+                <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Preview checklist</p><ul className="mt-2 space-y-1.5 text-[11px] text-text-3"><li>{draft.avatarUrl?"✓":"○"} Profile image</li><li>{draft.bio.trim()?"✓":"○"} About section</li><li>{draft.links.some((item)=>item.url.trim())?"✓":"○"} At least one link</li><li>{draft.projects.length?"✓":"○"} Work showcased</li><li>{draft.bannerUrl?"✓":"○"} Banner artwork</li></ul></div>
+                <Link to="/$username" params={{username:draft.username}} target="_blank" className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border px-3 text-xs text-foreground hover:bg-white/[0.05]">Open live profile <ArrowUpRight className="size-3.5"/></Link>
+              </EditorPanel>}
+
+              {activeCategory === "backup" && <EditorPanel title="Backup & profile tools" description="Take your editable profile data with you. Backups exclude private account and moderation metadata.">
+                <div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={exportEditableProfile} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">↓ Export backup</span><span className="mt-1 block text-[10px] text-text-3">Download editable JSON</span></button><button type="button" onClick={()=>void copyValue(JSON.stringify(exportableProfile(),null,2))} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">Copy profile data</span><span className="mt-1 block text-[10px] text-text-3">Copy a JSON snapshot</span></button></div>
+                <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as Record<string,unknown>;if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("Invalid profile backup.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
+                <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Profile health</p><div className="mt-3 space-y-2">{[["Username",!!draft.username.trim()],["Display name",!!draft.displayName.trim()],["Bio",!!draft.bio.trim()],["Avatar",!!draft.avatarUrl],["At least one complete link",draft.links.some((item)=>item.title.trim()&&item.url.trim())],["Project showcased",draft.projects.some((item)=>item.title.trim())]].map(([label,ok])=><div key={String(label)} className="flex items-center justify-between text-[11px]"><span className="text-text-2">{label}</span><span className={ok?"text-emerald-300":"text-text-3"}>{ok?"Ready":"Missing"}</span></div>)}</div></div>
+                <ToolButton label="Copy public profile URL" onClick={()=>void copyValue("https://ethereums.me/"+draft.username)} />
+              </EditorPanel>}
+            </div>
+          </div>
+        </section>
+
+        <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-eth-bg-2">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3"><div><p className="text-xs font-medium text-foreground">Live preview</p><p className="mt-0.5 text-[10px] text-text-3">Updates as you edit · {device}</p></div><Link to="/$username" params={{username:draft.username}} target="_blank" className="inline-flex items-center gap-1 text-xs text-text-2 hover:text-foreground">Open page <ArrowUpRight className="size-3"/></Link></div>
+          <div className="flex justify-center bg-background p-3"><div className={cn("relative isolate h-[680px] overflow-y-auto overflow-x-hidden rounded-lg border border-border transition-[width] duration-300",device==="mobile"?"w-[380px] max-w-full":"w-full")} inert><ProfileBackdrop m={draft} contained/><ProfileView m={draft}/></div></div>
+        </section>
+      </div>
+    </div>
+  );foreground"
               >
                 Live page <ArrowUpRight className="size-3" />
               </Link>
@@ -1370,6 +439,18 @@ function Editor() {
       </div>
     </div>
   );
+}
+
+function EditorPanel({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <div className="space-y-5"><div className="border-b border-border pb-4"><p className="text-[10px] font-semibold tracking-[0.16em] text-text-3">PROFILE SETTINGS</p><h2 className="mt-1 text-base font-semibold text-foreground">{title}</h2><p className="mt-1 text-xs leading-relaxed text-text-3">{description}</p></div><div className="space-y-4">{children}</div></div>;
+}
+
+function moveItem<T>(items: T[], index: number, offset: number): T[] {
+  const target = index + offset;
+  if (target < 0 || target >= items.length) return items;
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
 }
 
 function ToolButton({ label, onClick }: { label: string; onClick: () => void }) {

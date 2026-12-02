@@ -267,6 +267,8 @@ export const Route = createFileRoute('/api/member/profile')({
             showStatus: rawCustomization.showStatus !== false,
             showReactions: rawCustomization.showReactions !== false,
             showDiscordWidget: rawCustomization.showDiscordWidget !== false,
+            discordWidgetTheme: ["dark", "light"].includes(String(rawCustomization.discordWidgetTheme)) ? String(rawCustomization.discordWidgetTheme) : "dark",
+            discordWidgetHeight: Number.isFinite(Number(rawCustomization.discordWidgetHeight)) ? Math.round(Math.max(200, Math.min(500, Number(rawCustomization.discordWidgetHeight)))) : 350,
           }
 
           const skills = Array.isArray(profile.skills)

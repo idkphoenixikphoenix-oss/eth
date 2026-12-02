@@ -665,7 +665,18 @@ function Editor() {
                 <ChoiceGroup label="Click sound" value={draft.customization?.clickSound??"off"} options={[["off","Off"],["soft","Soft tap"],["click","Clean click"],["pop","Pop"],["retro","Retro"]]} onChange={(value)=>updateCustomization({clickSound:value as ProfileCustomization["clickSound"]})} />
                 <div className="space-y-2"><div className="flex justify-between text-xs"><span className="text-text-2">Sound level</span><span className="font-mono text-text-2">{Math.round((draft.customization?.soundVolume??0.35)*100)}%</span></div><input type="range" min="0" max="100" value={Math.round((draft.customization?.soundVolume??0.35)*100)} onChange={(event)=>updateCustomization({soundVolume:Number(event.target.value)/100})} className="w-full accent-white"/></div>
                 <ToggleRow label="Play sounds on hover" checked={draft.customization?.hoverSound??false} onChange={(checked)=>updateCustomization({hoverSound:checked})} />
-                <button type="button" onClick={()=>previewClickSound(draft.customization?.clickSound??"soft",draft.customization?.soundVolume??0.35)} className="h-9 rounded-md border border-border px-3 text-xs text-foreground hover:bg-white/[0.05]">▶ Preview current sound</button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={()=>previewClickSound(draft.customization?.clickSound??"soft",draft.customization?.soundVolume??0.35)} className="h-9 rounded-md border border-border px-3 text-xs text-foreground hover:bg-white/[0.05]">▶ Preview current sound</button>
+                  <ToolButton label="Preview soft tap" onClick={()=>previewClickSound("soft",draft.customization?.soundVolume??0.35)} />
+                  <ToolButton label="Preview clean click" onClick={()=>previewClickSound("click",draft.customization?.soundVolume??0.35)} />
+                  <ToolButton label="Preview pop" onClick={()=>previewClickSound("pop",draft.customization?.soundVolume??0.35)} />
+                  <ToolButton label="Preview retro" onClick={()=>previewClickSound("retro",draft.customization?.soundVolume??0.35)} />
+                  <ToolButton label="Quiet 15%" onClick={()=>updateCustomization({soundVolume:0.15})} />
+                  <ToolButton label="Normal 35%" onClick={()=>updateCustomization({soundVolume:0.35})} />
+                  <ToolButton label="Loud 65%" onClick={()=>updateCustomization({soundVolume:0.65})} />
+                  <ToolButton label="Full 100%" onClick={()=>updateCustomization({soundVolume:1})} />
+                  <ToolButton label="Reset sound settings" onClick={()=>updateCustomization({clickSound:"off",soundVolume:0.35,hoverSound:false})} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "cursor" && <EditorPanel title="Cursor" description="Choose a pointer treatment and tune its size, color and trail. The live preview updates alongside these controls.">

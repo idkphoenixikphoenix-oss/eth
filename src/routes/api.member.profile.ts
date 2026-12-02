@@ -314,7 +314,7 @@ export const Route = createFileRoute('/api/member/profile')({
               INSERT INTO eth_projects
                 (id, profile_id, slug, title, summary, category, status, technologies,
                  image_url, url, repo, featured, sort_order)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `).bind(
               crypto.randomUUID(),
               profileId,
@@ -327,6 +327,7 @@ export const Route = createFileRoute('/api/member/profile')({
               safeAsset(project.image),
               safeWeb(project.url),
               safeWeb(project.repo),
+              project.featured === true ? 1 : 0,
               index,
             ))
           }

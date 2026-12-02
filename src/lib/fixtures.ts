@@ -72,6 +72,18 @@ export type ProfileCustomization = {
   backgroundPositionY?: number;
   backgroundBrightness?: number;
   backgroundBlur?: number;
+  layoutAlignment?: "center" | "left";
+  linkStyle?: "icons" | "list";
+  projectColumns?: 1 | 2 | 3;
+  sectionSpacing?: "compact" | "normal" | "relaxed";
+  showBio?: boolean;
+  showLinks?: boolean;
+  showProjects?: boolean;
+  showSkills?: boolean;
+  showMeta?: boolean;
+  showStatus?: boolean;
+  showReactions?: boolean;
+  showDiscordWidget?: boolean;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
@@ -105,6 +117,18 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   backgroundPositionY: 50,
   backgroundBrightness: 32,
   backgroundBlur: 2,
+  layoutAlignment: "center",
+  linkStyle: "icons",
+  projectColumns: 2,
+  sectionSpacing: "normal",
+  showBio: true,
+  showLinks: true,
+  showProjects: true,
+  showSkills: true,
+  showMeta: true,
+  showStatus: true,
+  showReactions: true,
+  showDiscordWidget: true,
 };
 
 export type Member = {

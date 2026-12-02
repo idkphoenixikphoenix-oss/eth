@@ -221,6 +221,22 @@ export const Route = createFileRoute('/api/member/profile')({
             discordServerId: /^[0-9]{17,20}$/.test(String(rawCustomization.discordServerId ?? ''))
               ? String(rawCustomization.discordServerId) : '',
             discordWidgetEnabled: rawCustomization.discordWidgetEnabled === true,
+            cursorSize: Number.isFinite(Number(rawCustomization.cursorSize))
+              ? Math.max(0.7, Math.min(1.5, Number(rawCustomization.cursorSize))) : 1,
+            cursorColor: /^#[0-9a-f]{6}$/i.test(String(rawCustomization.cursorColor ?? ""))
+              ? String(rawCustomization.cursorColor) : "#FFFFFF",
+            cursorTrailStyle: ["dots", "ring", "spark"].includes(String(rawCustomization.cursorTrailStyle))
+              ? String(rawCustomization.cursorTrailStyle) : "dots",
+            cursorTrailDensity: Number.isFinite(Number(rawCustomization.cursorTrailDensity))
+              ? Math.round(Math.max(1, Math.min(5, Number(rawCustomization.cursorTrailDensity)))) : 2,
+            effectIntensity: Number.isFinite(Number(rawCustomization.effectIntensity))
+              ? Math.max(0, Math.min(1, Number(rawCustomization.effectIntensity))) : 0.35,
+            effectColor: /^#[0-9a-f]{6}$/i.test(String(rawCustomization.effectColor ?? ""))
+              ? String(rawCustomization.effectColor) : "#FFFFFF",
+            entranceDuration: Number.isFinite(Number(rawCustomization.entranceDuration))
+              ? Math.round(Math.max(250, Math.min(2000, Number(rawCustomization.entranceDuration)))) : 650,
+            entranceDelay: Number.isFinite(Number(rawCustomization.entranceDelay))
+              ? Math.round(Math.max(0, Math.min(1000, Number(rawCustomization.entranceDelay)))) : 0,
           }
 
           const skills = Array.isArray(profile.skills)

@@ -319,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/register': typeof ApiAuthRegisterRoute
   '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/feed': typeof ApiCommunityFeedRoute
+  '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/follow': typeof ApiCommunityFollowRoute
   '/api/community/notifications': typeof ApiCommunityNotificationsRoute
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
@@ -364,6 +365,7 @@ export interface FileRoutesByTo {
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/follow': typeof ApiCommunityFollowRoute
   '/api/community/notifications': typeof ApiCommunityNotificationsRoute
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
@@ -411,6 +413,7 @@ export interface FileRoutesById {
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/follow': typeof ApiCommunityFollowRoute
   '/api/community/notifications': typeof ApiCommunityNotificationsRoute
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
@@ -459,6 +462,7 @@ export interface FileRouteTypes {
     | '/api/auth/logout'
     | '/api/auth/me'
     | '/api/auth/register'
+    | '/api/community/feed'
     | '/api/community/follow'
     | '/api/community/notifications'
     | '/api/media/$assetId'
@@ -504,6 +508,7 @@ export interface FileRouteTypes {
     | '/api/auth/logout'
     | '/api/auth/me'
     | '/api/auth/register'
+    | '/api/community/feed'
     | '/api/community/follow'
     | '/api/community/notifications'
     | '/api/media/$assetId'
@@ -550,6 +555,7 @@ export interface FileRouteTypes {
     | '/api/auth/logout'
     | '/api/auth/me'
     | '/api/auth/register'
+    | '/api/community/feed'
     | '/api/community/follow'
     | '/api/community/notifications'
     | '/api/media/$assetId'

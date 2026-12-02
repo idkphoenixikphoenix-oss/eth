@@ -21,7 +21,7 @@ export function ProfileBackdrop({ m, contained }: { m: Member; contained?: boole
     objectFit: (usesBanner ? customization?.bannerFit : customization?.backgroundFit) ?? 'cover',
     objectPosition: `${usesBanner ? customization?.bannerPositionX ?? 50 : customization?.backgroundPositionX ?? 50}% ${usesBanner ? customization?.bannerPositionY ?? 50 : customization?.backgroundPositionY ?? 50}%`,
     filter: `blur(${usesBanner ? customization?.bannerBlur ?? 2 : customization?.backgroundBlur ?? 2}px) brightness(${(usesBanner ? customization?.bannerBrightness ?? 32 : customization?.backgroundBrightness ?? 32) / 100}) saturate(.7)`,
-  } as React.CSSProperties;
+  } as CSSProperties;
   return (
     <div className={cn('grain pointer-events-none inset-0 -z-10 overflow-hidden', contained ? 'absolute' : 'fixed')} aria-hidden="true">
       {(m.bannerUrl || m.background) && m.layout !== 'minimal' ? (

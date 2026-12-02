@@ -170,6 +170,16 @@ function validateProfileDraft(profile: Member): string | null {
   return null;
 }
 
+function downloadTextFile(filename: string, content: string, mime = "text/plain") {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 function isValidProfileBackup(value: unknown): value is Partial<Member> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const data = value as Record<string, unknown>;
@@ -845,6 +855,10 @@ function Editor() {
                   <ToolButton label="Copy projects JSON" onClick={()=>void copyValue(JSON.stringify(draft.projects,null,2))} />
                   <ToolButton label="Copy skills" onClick={()=>void copyValue(draft.skills.join(", "))} />
                   <ToolButton label="Copy visual settings" onClick={()=>void copyValue(JSON.stringify(draft.customization??{},null,2))} />
+                  <ToolButton label="Export links CSV" onClick={()=>downloadTextFile(`eth-links-${draft.username}.csv`,["platform,title,url",...draft.links.map((item)=>[item.platform,item.title,item.url].map((value)=>'"'+String(value).replaceAll('"','""')+'"').join(","))].join("\n"),"text/csv")} />
+                  <ToolButton label="Export projects CSV" onClick={()=>downloadTextFile(`eth-projects-${draft.username}.csv`,["title,slug,status,category,url,repository",...draft.projects.map((item)=>[item.title,item.slug,item.status,item.category,item.url??"",item.repo??""].map((value)=>'"'+String(value).replaceAll('"','""')+'"').join(","))].join("\n"),"text/csv")} />
+                  <ToolButton label="Export identity TXT" onClick={()=>downloadTextFile(`eth-identity-${draft.username}.txt`,[`Name: ${draft.displayName}`,`Username: @${draft.username}`,`Title: ${draft.title??""}`,`Status: ${draft.status??""}`,`Bio: ${draft.bio}`].join("\n"))} />
+                  <ToolButton label="Export skills TXT" onClick={()=>downloadTextFile(`eth-skills-${draft.username}.txt`,draft.skills.join("\n"))} />
                   <ToolButton label="Validate before publish" onClick={()=>{const issue=validateProfileDraft(draft);setError(issue??"");setNotice(issue?"Fix the issue above before publishing.":"Profile data passed editor validation.");}} />
                   <ToolButton label="Reset visual settings" onClick={()=>updateCustomization({...DEFAULT_PROFILE_CUSTOMIZATION})} />
                   <ToolButton label="Reset music settings" onClick={()=>set("music",{enabled:false,src:null,volume:0.25})} />

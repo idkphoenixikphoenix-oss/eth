@@ -84,6 +84,8 @@ export type ProfileCustomization = {
   showStatus?: boolean;
   showReactions?: boolean;
   showDiscordWidget?: boolean;
+  discordWidgetTheme?: "dark" | "light";
+  discordWidgetHeight?: number;
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
@@ -129,6 +131,8 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   showStatus: true,
   showReactions: true,
   showDiscordWidget: true,
+  discordWidgetTheme: "dark",
+  discordWidgetHeight: 350,
 };
 
 export type Member = {

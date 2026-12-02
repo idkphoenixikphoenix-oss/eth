@@ -43,6 +43,7 @@ import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
 import { Route as ApiAuthMeRouteImport } from './routes/api.auth.me'
 import { Route as ApiAuthRegisterRouteImport } from './routes/api.auth.register'
+import { Route as ApiCommunityFeedRouteImport } from './routes/api.community.feed'
 import { Route as ApiCommunityFollowRouteImport } from './routes/api.community.follow'
 import { Route as ApiCommunityNotificationsRouteImport } from './routes/api.community.notifications'
 import { Route as ApiMediaAssetIdRouteImport } from './routes/api.media.$assetId'
@@ -224,6 +225,11 @@ const ApiAuthRegisterRoute = ApiAuthRegisterRouteImport.update({
   path: '/api/auth/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCommunityFeedRoute = ApiCommunityFeedRouteImport.update({
+  id: '/api/community/feed',
+  path: '/api/community/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCommunityFollowRoute = ApiCommunityFollowRouteImport.update({
   id: '/api/community/follow',
   path: '/api/community/follow',
@@ -311,6 +317,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
+  '/api/community/feed': typeof ApiCommunityFeedRoute
+  '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/follow': typeof ApiCommunityFollowRoute
   '/api/community/notifications': typeof ApiCommunityNotificationsRoute
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
@@ -582,6 +590,7 @@ export interface RootRouteChildren {
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAuthMeRoute: typeof ApiAuthMeRoute
   ApiAuthRegisterRoute: typeof ApiAuthRegisterRoute
+  ApiCommunityFeedRoute: typeof ApiCommunityFeedRoute
   ApiCommunityFollowRoute: typeof ApiCommunityFollowRoute
   ApiCommunityNotificationsRoute: typeof ApiCommunityNotificationsRoute
   ApiMediaAssetIdRoute: typeof ApiMediaAssetIdRoute
@@ -830,6 +839,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/community/feed': {
+      id: '/api/community/feed'
+      path: '/api/community/feed'
+      fullPath: '/api/community/feed'
+      preLoaderRoute: typeof ApiCommunityFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/community/follow': {
       id: '/api/community/follow'
       path: '/api/community/follow'
@@ -971,6 +987,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAuthMeRoute: ApiAuthMeRoute,
   ApiAuthRegisterRoute: ApiAuthRegisterRoute,
+  ApiCommunityFeedRoute: ApiCommunityFeedRoute,
   ApiCommunityFollowRoute: ApiCommunityFollowRoute,
   ApiCommunityNotificationsRoute: ApiCommunityNotificationsRoute,
   ApiMediaAssetIdRoute: ApiMediaAssetIdRoute,

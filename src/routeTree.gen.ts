@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as EditorRouteImport } from './routes/editor'
+import { Route as FeedRouteImport } from './routes/feed'
 import { Route as LocalSetupRouteImport } from './routes/local-setup'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
+import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -67,6 +69,11 @@ const EditorRoute = EditorRouteImport.update({
   path: '/editor',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedRoute = FeedRouteImport.update({
+  id: '/feed',
+  path: '/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LocalSetupRoute = LocalSetupRouteImport.update({
   id: '/local-setup',
   path: '/local-setup',
@@ -80,6 +87,11 @@ const LoginRoute = LoginRouteImport.update({
 const MembersRoute = MembersRouteImport.update({
   id: '/members',
   path: '/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificationsRoute = NotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnerRoute = OwnerRouteImport.update({
@@ -268,9 +280,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/discover': typeof DiscoverRoute
   '/editor': typeof EditorRoute
+  '/feed': typeof FeedRoute
   '/local-setup': typeof LocalSetupRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/owner': typeof OwnerRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
@@ -312,9 +326,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/discover': typeof DiscoverRoute
   '/editor': typeof EditorRoute
+  '/feed': typeof FeedRoute
   '/local-setup': typeof LocalSetupRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
   '/$username/projects': typeof UsernameProjectsRoute
@@ -356,9 +372,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/discover': typeof DiscoverRoute
   '/editor': typeof EditorRoute
+  '/feed': typeof FeedRoute
   '/local-setup': typeof LocalSetupRoute
   '/login': typeof LoginRoute
   '/members': typeof MembersRoute
+  '/notifications': typeof NotificationsRoute
   '/owner': typeof OwnerRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
@@ -534,9 +552,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DiscoverRoute: typeof DiscoverRoute
   EditorRoute: typeof EditorRoute
+  FeedRoute: typeof FeedRoute
   LocalSetupRoute: typeof LocalSetupRoute
   LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRoute
+  NotificationsRoute: typeof NotificationsRoute
   OwnerRoute: typeof OwnerRouteWithChildren
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
@@ -587,6 +607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feed': {
+      id: '/feed'
+      path: '/feed'
+      fullPath: '/feed'
+      preLoaderRoute: typeof FeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/local-setup': {
       id: '/local-setup'
       path: '/local-setup'
@@ -606,6 +633,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof MembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notifications': {
+      id: '/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/owner': {
@@ -907,9 +941,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DiscoverRoute: DiscoverRoute,
   EditorRoute: EditorRoute,
+  FeedRoute: FeedRoute,
   LocalSetupRoute: LocalSetupRoute,
   LoginRoute: LoginRoute,
   MembersRoute: MembersRoute,
+  NotificationsRoute: NotificationsRoute,
   OwnerRoute: OwnerRouteWithChildren,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,

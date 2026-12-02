@@ -15,6 +15,13 @@ let lastProfileSoundAt = 0
 
 /** Background layer: image, overlay, vignette and grain. Shared by all layouts. */
 export function ProfileBackdrop({ m, contained }: { m: Member; contained?: boolean }) {
+  const usesBanner = Boolean(m.bannerUrl);
+  const customization = m.customization;
+  const imageStyle = {
+    objectFit: (usesBanner ? customization?.bannerFit : customization?.backgroundFit) ?? 'cover',
+    objectPosition: `${usesBanner ? customization?.bannerPositionX ?? 50 : customization?.backgroundPositionX ?? 50}% ${usesBanner ? customization?.bannerPositionY ?? 50 : customization?.backgroundPositionY ?? 50}%`,
+    filter: `blur(${usesBanner ? customization?.bannerBlur ?? 2 : customization?.backgroundBlur ?? 2}px) brightness(${(usesBanner ? customization?.bannerBrightness ?? 32 : customization?.backgroundBrightness ?? 32) / 100}) saturate(.7)`,
+  } as React.CSSProperties;
   return (
     <div className={cn('grain pointer-events-none inset-0 -z-10 overflow-hidden', contained ? 'absolute' : 'fixed')} aria-hidden="true">
       {(m.bannerUrl || m.background) && m.layout !== 'minimal' ? (
@@ -23,7 +30,8 @@ export function ProfileBackdrop({ m, contained }: { m: Member; contained?: boole
           srcSet={srcSet(m.bannerUrl || m.background!, [800, 1200, 1600, 2400])}
           sizes="100vw"
           alt=""
-          className="h-full w-full scale-105 object-cover blur-[2px] brightness-[0.32] saturate-[0.7]"
+          className="h-full w-full scale-105"
+          style={imageStyle}
         />
       ) : (
         <div className="h-full w-full" style={{ background: 'radial-gradient(55% 38% at 50% 0%, rgba(255,255,255,.035), transparent 72%), #000' }} />

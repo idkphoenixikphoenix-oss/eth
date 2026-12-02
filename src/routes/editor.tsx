@@ -116,6 +116,7 @@ function Editor() {
   function exportableProfile() {
     if (!draft) return {};
     const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = draft;
+    void id; void email; void stats; void discord; void invitedBy; void account; void badges; void badgeDetails; void joined; void featured;
     return editable;
   }
 

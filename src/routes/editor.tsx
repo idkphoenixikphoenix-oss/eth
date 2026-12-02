@@ -772,6 +772,7 @@ function Editor() {
                   <ToolButton label="Preview clean click" onClick={()=>previewClickSound("click",draft.customization?.soundVolume??0.35)} />
                   <ToolButton label="Preview pop" onClick={()=>previewClickSound("pop",draft.customization?.soundVolume??0.35)} />
                   <ToolButton label="Preview retro" onClick={()=>previewClickSound("retro",draft.customization?.soundVolume??0.35)} />
+                  <ToolButton label="Preview hover sound" onClick={()=>previewHoverSound(draft.customization?.soundVolume??0.35)} />
                   <ToolButton label="Quiet 15%" onClick={()=>updateCustomization({soundVolume:0.15})} />
                   <ToolButton label="Normal 35%" onClick={()=>updateCustomization({soundVolume:0.35})} />
                   <ToolButton label="Loud 65%" onClick={()=>updateCustomization({soundVolume:0.65})} />
@@ -950,6 +951,24 @@ function ChoiceGroup({
     </fieldset>
   );
 }
+function previewHoverSound(volume: number) {
+  if (typeof window === "undefined" || !window.AudioContext) return;
+  const context = new window.AudioContext();
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const now = context.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(720, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.018 * Math.max(0, Math.min(1, volume)), now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.06);
+  oscillator.onended = () => { void context.close(); };
+}
+
 function previewClickSound(
   preset: ProfileCustomization["clickSound"],
   volume: number,

@@ -130,7 +130,7 @@ function validateProfileDraft(profile: Member): string | null {
     } catch {
       const handle = raw.replace(/^@/, "");
       valid = link.platform === "discord"
-        ? /^[a-zA-Z0-9-]{2,32}$/.test(raw)
+        ? /^[a-zA-Z0-9-]{2,32}$/i.test(raw) || raw.toLowerCase().startsWith("discord.gg/") || raw.toLowerCase().startsWith("discord.com/invite/")
         : link.platform === "roblox"
           ? /^[0-9]{5,25}$/.test(raw)
           : ["github", "youtube", "twitch", "x", "instagram", "tiktok", "soundcloud"].includes(link.platform)

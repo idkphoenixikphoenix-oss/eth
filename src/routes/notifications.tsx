@@ -24,6 +24,7 @@ function notificationText(item: Notification) {
 
 function NotificationsPage() {
   const [items, setItems] = useState<Notification[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -31,9 +32,9 @@ function NotificationsPage() {
     let active = true
     fetch('/api/community/notifications', { cache: 'no-store' })
       .then(async response => {
-        const data = await response.json() as { notifications?: Notification[]; error?: string }
+        const data = await response.json() as { notifications?: Notification[]; unreadCount?: number; error?: string }
         if (!response.ok) throw new Error(data.error || 'Could not load notifications.')
-        if (active) setItems(data.notifications ?? [])
+        if (active) { setItems(data.notifications ?? []); setUnreadCount(data.unreadCount ?? 0) }
       })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load notifications.') })
       .finally(() => { if (active) setLoading(false) })
@@ -47,10 +48,11 @@ function NotificationsPage() {
       const data = await response.json() as { error?: string }
       if (!response.ok) throw new Error(data.error || 'Could not update notifications.')
       setItems(current => current.map(item => ({ ...item, readAt: item.readAt || new Date().toISOString() })))
+      setUnreadCount(0)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update notifications.') }
     finally { setSaving(false) }
   }
-  const unread = items.filter(item => !item.readAt).length
+  const unread = unreadCount
   return (
     <main className="mx-auto min-h-[70vh] w-full max-w-3xl space-y-6 px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">

@@ -574,7 +574,23 @@ function Editor() {
               {activeCategory === "privacy" && <EditorPanel title="Privacy & visibility" description="Control whether people can discover your profile by its public address.">
                 <ChoiceGroup label="Profile visibility" value={draft.visibility} options={[["public","Public"],["unlisted","Unlisted"],["hidden","Hidden"]]} onChange={(value) => set("visibility", value as Visibility)} />
                 <div className="rounded-lg border border-border bg-background/30 p-3"><p className="text-xs font-medium text-foreground">{draft.visibility === "public" ? "Public profile" : draft.visibility === "unlisted" ? "Unlisted profile" : draft.visibility === "hidden" ? "Hidden profile" : draft.visibility === "disabled" ? "Disabled profile" : "Draft profile"}</p><p className="mt-1 text-[11px] leading-relaxed text-text-3">{draft.visibility === "public" ? "Your profile can be discovered and opened by visitors." : draft.visibility === "unlisted" ? "People with your direct link can reach your profile, but it is not listed publicly." : "Your profile is not presented as a normal public profile."}</p></div>
-                <ToolButton label="Set profile public" onClick={() => set("visibility", "public")} />
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Set profile public" onClick={() => set("visibility", "public")} />
+                  <ToolButton label="Set unlisted" onClick={() => set("visibility", "unlisted")} />
+                  <ToolButton label="Hide profile" onClick={() => set("visibility", "hidden")} />
+                  <ToolButton label="Copy direct profile URL" onClick={() => void copyValue("https://ethereums.me/"+draft.username)} />
+                  <ToolButton label="Copy privacy summary" onClick={() => void copyValue(`Visibility: ${draft.visibility}\nLocation shown: ${draft.customization?.showMeta!==false&&!!draft.location}\nStatus shown: ${draft.customization?.showStatus!==false&&!!draft.status}\nLinks shown: ${draft.customization?.showLinks!==false}\nProjects shown: ${draft.customization?.showProjects!==false}\nDiscord widget shown: ${draft.customization?.showDiscordWidget!==false&&draft.customization?.discordWidgetEnabled===true}`)} />
+                  <ToolButton label="Clear location" onClick={() => set("location",undefined)} />
+                  <ToolButton label="Clear status" onClick={() => set("status",undefined)} />
+                  <ToolButton label="Hide personal details" onClick={() => {set("location",undefined);set("status",undefined);updateCustomization({showMeta:false,showStatus:false,showDiscordWidget:false,discordWidgetEnabled:false});}} />
+                  <ToolButton label="Hide social links" onClick={() => updateCustomization({showLinks:false})} />
+                  <ToolButton label="Hide projects" onClick={() => updateCustomization({showProjects:false})} />
+                  <ToolButton label="Hide about section" onClick={() => updateCustomization({showBio:false})} />
+                  <ToolButton label="Hide likes and views" onClick={() => updateCustomization({showReactions:false})} />
+                  <ToolButton label="Disable community widget" onClick={() => updateCustomization({showDiscordWidget:false,discordWidgetEnabled:false})} />
+                  <ToolButton label="Restore section visibility" onClick={() => updateCustomization({showBio:true,showLinks:true,showProjects:true,showSkills:true,showMeta:true,showStatus:true,showReactions:true,showDiscordWidget:true})} />
+                </div>
+                <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Privacy checklist</p><ul className="mt-2 space-y-1.5 text-[11px] text-text-3"><li>{draft.visibility==="public"?"Public and discoverable":draft.visibility==="unlisted"?"Direct link only":"Profile hidden"}</li><li>{draft.location&&draft.customization?.showMeta!==false?"Location is visible":"Location is hidden or empty"}</li><li>{draft.status&&draft.customization?.showStatus!==false?"Status is visible":"Status is hidden or empty"}</li><li>{draft.customization?.showDiscordWidget!==false&&draft.customization?.discordWidgetEnabled?"Discord widget enabled":"Discord widget disabled"}</li></ul></div>
               </EditorPanel>}
 
               {activeCategory === "layout" && <EditorPanel title="Profile layout" description="Choose the structure that best fits how you want to present yourself.">

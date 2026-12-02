@@ -44,6 +44,14 @@ const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: "portfolio", label: "Portfolio", hint: "Work up front" },
   { id: "minimal", label: "Minimal", hint: "Quiet and compact" },
 ];
+const accents = [
+  "#758DEB",
+  "#94A6F4",
+  "#7FD1B9",
+  "#E8B86B",
+  "#D79BE8",
+  "#A0A2A9",
+];
 const backgrounds = [
   undefined,
   "/img/profile-1.png",
@@ -51,6 +59,7 @@ const backgrounds = [
   "/img/profile-3.png",
   "/img/hero.png",
 ];
+const visibilities: Visibility[] = ["public", "unlisted", "hidden"];
 const linkPlatforms = [
   ["website", "Website"], ["discord", "Discord"], ["github", "GitHub"],
   ["youtube", "YouTube"], ["twitch", "Twitch"], ["roblox", "Roblox"],
@@ -215,7 +224,37 @@ function Editor() {
       };
       if (!response.ok || !body.member)
         throw new Error(body.error ?? "Could not save profile changes.");
-      setMember(body.m  return (
+      setMember(body.member);
+      setDraft(body.member);
+      setNotice("Profile changes saved to the database.");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not save profile changes.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading)
+    return (
+      <p className="py-16 text-center text-sm text-text-3">Loading profile…</p>
+    );
+  if (!draft)
+    return (
+      <div className="space-y-3">
+        <p role="alert" className="text-sm text-rose-200">
+          {error || "Profile not found."}
+        </p>
+        <Link to="/" className="text-xs text-text-2">
+          Back to ETH
+        </Link>
+      </div>
+    );
+
+  return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

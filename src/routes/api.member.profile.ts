@@ -1,0 +1,286 @@
+import { env } from 'cloudflare:workers'
+import { createFileRoute } from '@tanstack/react-router'
+import { currentAccount } from '@/lib/server/auth'
+import { json, originAllowed } from '@/lib/server/discord-admin'
+import { getAdminProfileById } from '@/lib/server/member-data'
+
+type D1Statement = {
+  bind(...values: (string | number | null)[]): D1Statement
+  first<T>(): Promise<T | null>
+}
+
+type D1DatabaseLike = {
+  prepare(query: string): D1Statement & { run(): Promise<unknown> }
+  batch(statements: D1Statement[]): Promise<unknown[]>
+}
+
+function database() {
+  const db = (env as unknown as { DB?: D1DatabaseLike }).DB
+  if (!db) throw new Error('Database is not configured.')
+  return db
+}
+
+function safeAsset(value: unknown): string | null {
+  if (typeof value !== 'string' || !value || value.length > 500) return null
+  if ([...value].some((character) => {
+    const code = character.charCodeAt(0)
+    return code <= 31 || code === 127
+  })) return null
+  if (/^https?:\/\/\S+$/i.test(value)) {
+    try {
+      const url = new URL(value)
+      return url.username || url.password ? null : value
+    } catch {
+      return null
+    }
+  }
+  return /^\/(?!\/)/.test(value) ? value : null
+}
+
+function safeWeb(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+      ? value
+      : null
+  } catch {
+    return null
+  }
+}
+
+const reserved = new Set([
+  'owner', 'admin', 'api', 'login', 'invite', 'discover', 'members',
+  'account', 'settings', 'terms', 'privacy', 'assets', 'support', '404', 'img',
+])
+
+async function ownedProfileId(accountId: string) {
+  return database()
+    .prepare('SELECT id FROM profiles WHERE account_id = ? LIMIT 1')
+    .bind(accountId)
+    .first<{ id: string }>()
+}
+
+export const Route = createFileRoute('/api/member/profile')({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        try {
+          const account = await currentAccount(request)
+          if (!account) return json({ error: 'Please sign in to edit your profile.' }, 401)
+
+          const owned = await ownedProfileId(account.id)
+          if (!owned) return json({ error: 'No profile is linked to this account.' }, 404)
+
+          const member = await getAdminProfileById(owned.id)
+          if (!member) return json({ error: 'Your profile could not be found.' }, 404)
+          return json({ member })
+        } catch (error) {
+          console.error('Member profile load failed:', error)
+          return json({ error: 'Could not load your profile.' }, 500)
+        }
+      },
+
+      POST: async ({ request }) => {
+        try {
+          if (!originAllowed(request)) return json({ error: 'Invalid request origin.' }, 403)
+
+          const account = await currentAccount(request)
+          if (!account) return json({ error: 'Please sign in to save profile changes.' }, 401)
+
+          const owned = await ownedProfileId(account.id)
+          if (!owned) return json({ error: 'No profile is linked to this account.' }, 404)
+
+          let body: { profile?: Record<string, unknown> }
+          try {
+            body = await request.json() as { profile?: Record<string, unknown> }
+          } catch {
+            return json({ error: 'Invalid request body.' }, 400)
+          }
+
+          const profile = body.profile
+          if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+            return json({ error: 'Invalid profile update.' }, 400)
+          }
+
+          // The profile ID is derived from the authenticated account, never from the request.
+          const profileId = owned.id
+          const username = String(profile.username ?? '').trim().toLowerCase()
+          const displayName = String(profile.displayName ?? '').trim()
+          const bio = String(profile.bio ?? '')
+          const visibility = String(profile.visibility ?? '')
+          const layout = String(profile.layout ?? 'default')
+          const accent = String(profile.accent ?? '#758DEB')
+
+          if (!/^[a-z0-9_]{2,20}$/.test(username) || reserved.has(username)) {
+            return json({ error: 'Username must be 2–20 lowercase letters, numbers or underscores and cannot use a reserved route name.' }, 400)
+          }
+          if (!displayName || displayName.length > 80 || bio.length > 280) {
+            return json({ error: 'Display name or bio is outside the allowed length.' }, 400)
+          }
+          if (!['public', 'unlisted', 'hidden'].includes(visibility)) {
+            return json({ error: 'Invalid profile visibility.' }, 400)
+          }
+          if (!['default', 'minimal', 'portfolio'].includes(layout)) {
+            return json({ error: 'Invalid profile layout.' }, 400)
+          }
+          if (!/^#[0-9a-f]{6}$/i.test(accent)) {
+            return json({ error: 'Invalid accent color.' }, 400)
+          }
+
+          const db = database()
+          const usernameOwner = await db.prepare(
+            'SELECT id FROM eth_profiles WHERE lower(username) = ? AND id != ? LIMIT 1'
+          ).bind(username, profileId).first<{ id: string }>()
+          if (usernameOwner) return json({ error: 'That username is already in use.' }, 409)
+
+          const accountUsernameOwner = await db.prepare(
+            'SELECT id FROM accounts WHERE lower(username) = ? AND id != ? LIMIT 1'
+          ).bind(username, account.id).first<{ id: string }>()
+          if (accountUsernameOwner) return json({ error: 'That username is already in use.' }, 409)
+
+          const music = profile.music && typeof profile.music === 'object'
+            ? profile.music as Record<string, unknown>
+            : {}
+          const rawVolume = Number(music.volume ?? 0.25)
+          const volume = Math.round(rawVolume * 100)
+          if (!Number.isFinite(rawVolume) || rawVolume < 0 || rawVolume > 1) {
+            return json({ error: 'Music volume must be between 0 and 100%.' }, 400)
+          }
+
+          const rawCustomization = profile.customization && typeof profile.customization === 'object'
+            ? profile.customization as Record<string, unknown>
+            : {}
+          const customization = {
+            clickSound: ['off', 'soft', 'click', 'pop', 'retro'].includes(String(rawCustomization.clickSound))
+              ? String(rawCustomization.clickSound) : 'off',
+            soundVolume: Math.max(0, Math.min(1, Number(rawCustomization.soundVolume ?? 0.35))),
+            hoverSound: rawCustomization.hoverSound === true,
+            cursor: ['default', 'crosshair', 'glow'].includes(String(rawCustomization.cursor))
+              ? String(rawCustomization.cursor) : 'default',
+            cursorTrail: rawCustomization.cursorTrail === true,
+            effect: ['none', 'glow', 'scanlines', 'grain'].includes(String(rawCustomization.effect))
+              ? String(rawCustomization.effect) : 'none',
+            entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance))
+              ? String(rawCustomization.entrance) : 'fade',
+          }
+
+          const skills = Array.isArray(profile.skills)
+            ? [...new Set(profile.skills.slice(0, 40).map((value) => String(value).trim()).filter((value) => value && value.length <= 60))]
+            : []
+          const links = Array.isArray(profile.links) ? profile.links.slice(0, 30) : []
+          const projects = Array.isArray(profile.projects) ? profile.projects.slice(0, 50) : []
+          const avatarUrl = safeAsset(profile.avatarUrl)
+          const bannerUrl = safeAsset(profile.bannerUrl)
+          const backgroundUrl = safeAsset(profile.background)
+          const musicUrl = safeAsset(music.src)
+
+          const statements: D1Statement[] = [
+            db.prepare(`
+              UPDATE eth_profiles SET
+                username = ?, display_name = ?, title = ?, bio = ?, status = ?,
+                location = ?, accent = ?, layout = ?, avatar_url = ?, banner_url = ?, background_url = ?,
+                category = ?, skills = ?, customization = ?, visibility = ?,
+                music_enabled = ?, music_url = ?, music_volume = ?, updated_at = ?
+              WHERE id = ?
+            `).bind(
+              username,
+              displayName,
+              String(profile.title ?? '').slice(0, 100) || null,
+              bio,
+              String(profile.status ?? '').slice(0, 80) || null,
+              String(profile.location ?? '').slice(0, 100) || null,
+              accent,
+              layout,
+              avatarUrl,
+              bannerUrl,
+              backgroundUrl,
+              String(profile.category ?? '').slice(0, 80) || null,
+              JSON.stringify(skills),
+              JSON.stringify(customization),
+              visibility,
+              music.enabled === true ? 1 : 0,
+              musicUrl,
+              volume,
+              Date.now(),
+              profileId,
+            ),
+            db.prepare('DELETE FROM eth_social_links WHERE profile_id = ?').bind(profileId),
+            db.prepare('DELETE FROM eth_projects WHERE profile_id = ?').bind(profileId),
+            db.prepare('UPDATE accounts SET username = ?, display_name = ?, updated_at = ? WHERE id = ?')
+              .bind(username, displayName, new Date().toISOString(), account.id),
+            db.prepare('UPDATE profiles SET username = ?, display_name = ?, layout = ? WHERE id = ? AND account_id = ?')
+              .bind(username, displayName, layout, profileId, account.id),
+          ]
+
+          for (const [index, item] of links.entries()) {
+            if (!item || typeof item !== 'object') continue
+            const link = item as Record<string, unknown>
+            const title = String(link.title ?? '').trim().slice(0, 80)
+            const url = safeWeb(link.url)
+            if (!title || !url) continue
+            statements.push(db.prepare(`
+              INSERT INTO eth_social_links (id, profile_id, platform, title, url, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?)
+            `).bind(
+              crypto.randomUUID(),
+              profileId,
+              String(link.platform ?? 'website').slice(0, 40),
+              title,
+              url,
+              index,
+            ))
+          }
+
+          const usedSlugs = new Set<string>()
+          for (const [index, item] of projects.entries()) {
+            if (!item || typeof item !== 'object') continue
+            const project = item as Record<string, unknown>
+            const title = String(project.title ?? '').trim().slice(0, 100)
+            if (!title) continue
+
+            const base = String(project.slug ?? title)
+              .toLowerCase().replace(/[^a-z0-9-]+/g, '-')
+              .replace(/^-+|-+$/g, '').slice(0, 64) || `project-${index + 1}`
+            let slug = base
+            let suffix = 2
+            while (usedSlugs.has(slug)) slug = `${base.slice(0, 58)}-${suffix++}`
+            usedSlugs.add(slug)
+
+            const technologies = Array.isArray(project.technologies)
+              ? project.technologies.slice(0, 20).map((value) => String(value).slice(0, 60))
+              : []
+
+            statements.push(db.prepare(`
+              INSERT INTO eth_projects
+                (id, profile_id, slug, title, summary, category, status, technologies,
+                 image_url, url, repo, featured, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            `).bind(
+              crypto.randomUUID(),
+              profileId,
+              slug,
+              title,
+              String(project.summary ?? '').slice(0, 500),
+              String(project.category ?? 'Other').slice(0, 60),
+              String(project.status ?? 'Active').slice(0, 40),
+              JSON.stringify(technologies),
+              safeAsset(project.image),
+              safeWeb(project.url),
+              safeWeb(project.repo),
+              index,
+            ))
+          }
+
+          await db.batch(statements)
+          const updated = await getAdminProfileById(profileId)
+          if (!updated) return json({ error: 'Profile saved, but could not reload it.' }, 500)
+          return json({ ok: true, member: updated })
+        } catch (error) {
+          console.error('Member profile save failed:', error)
+          return json({ error: 'Could not save your profile changes.' }, 500)
+        }
+      },
+    },
+  },
+})

@@ -1,0 +1,1 @@
+ALTER TABLE profiles ADD COLUMN views_adjustment INTEGER NOT NULL DEFAULT 0;

@@ -1,0 +1,73 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Check Discord Gateway runtime syntax
+        run: node --check services/discord-gateway/bot.mjs
+      - name: Validate Discord Gateway container build
+        run: docker build -t eth-discord-gateway -f services/discord-gateway/Dockerfile services/discord-gateway
+      - name: Validate migration utility syntax
+        run: python3 -c "compile(open('scripts/migrate-netlify-to-d1.py', encoding='utf-8').read(), 'scripts/migrate-netlify-to-d1.py', 'exec')"
+      - name: Validate fresh staging migrations and additive production migrations
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          staging = sqlite3.connect(':memory:')
+          staging.execute('PRAGMA foreign_keys = ON')
+          for path in sorted(Path('migrations-staging').glob('*.sql')):
+              staging.executescript(path.read_text())
+          staging_tables = staging.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+          assert staging_tables >= 15, f'Unexpected staging schema size: {staging_tables}'
+
+          production = sqlite3.connect(':memory:')
+          production.execute('PRAGMA foreign_keys = ON')
+          # 0003 is a one-time compatibility migration against the preserved legacy
+          # production schema; it must not be replayed against an empty database.
+          for name in ('0001_eth_platform.sql', '0002_moderation_and_security.sql', '0004_profile_view_adjustments.sql', '0005_discord_oauth.sql'):
+              production.executescript((Path('migrations') / name).read_text())
+          # The restored production baseline has a legacy user_id relation on profiles.
+          production.executescript('ALTER TABLE profiles ADD COLUMN user_id TEXT;')
+          for name in ('0006_eth_application_tables.sql', '0007_owner_platform_settings.sql', '0008_eth_media_assets.sql', '0009_eth_community_and_auth_hardening.sql', '0010_eth_invite_auth_support.sql', '0011_seed_builtin_badges.sql', '0012_invitation_revocation_flag.sql', '0013_discord_public_flags.sql'):
+              production.executescript((Path('migrations') / name).read_text())
+          required = {'eth_profiles', 'eth_platform_settings', 'eth_media_assets', 'eth_profile_comments', 'eth_comment_reports', 'eth_auth_rate_limits', 'users', 'badges'}
+          actual = {row[0] for row in production.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert required <= actual, f'Missing production tables: {sorted(required - actual)}'
+          invitation_columns = {row[1] for row in production.execute('PRAGMA table_info(invitations)')}
+          assert 'revoked' in invitation_columns, 'Invitation revocation flag is missing'
+          discord_columns = {row[1] for row in production.execute('PRAGMA table_info(eth_discord_identities)')}
+          assert 'public_flags' in discord_columns, 'Discord public badge flags column is missing'
+          print(f'Validated {staging_tables} staging tables and {len(required)} additive production tables.')
+          PY
+      - name: Build production bundle
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test suite
+        run: pnpm test
+      - name: Cloudflare deployment dry run
+        run: pnpm exec wrangler deploy --dry-run

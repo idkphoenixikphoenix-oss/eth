@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eth-staging",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "eth-staging",
+      "database_id": "53d3747f-546d-4247-9c19-2777ac376a94",
+      "migrations_dir": "migrations-staging"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MUSIC_BUCKET",
+      "bucket_name": "eth-media-staging"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eth-local",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "vars": {
+    "ETH_LOCAL_OWNER_BOOTSTRAP": "true"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "eth-local",
+      "database_id": "7c4a9b6e-8f21-4d35-a2c7-61e8b9035f42",
+      "migrations_dir": "migrations-staging"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MUSIC_BUCKET",
+      "bucket_name": "eth-media-local"
+    }
+  ]
+}

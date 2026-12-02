@@ -20,6 +20,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OwnerRouteImport } from './routes/owner'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ToolkitRouteImport } from './routes/toolkit'
 import { Route as UsernameIndexRouteImport } from './routes/$username/index'
 import { Route as UsernameProjectsRouteImport } from './routes/$username/projects'
 import { Route as ApiAdminRouteImport } from './routes/api.admin'
@@ -108,6 +109,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolkitRoute = ToolkitRouteImport.update({
+  id: '/toolkit',
+  path: '/toolkit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsernameIndexRoute = UsernameIndexRouteImport.update({
@@ -294,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/owner': typeof OwnerRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/toolkit': typeof ToolkitRoute
   '/$username/projects': typeof UsernameProjectsRoute
   '/api/admin': typeof ApiAdminRoute
   '/api/admins': typeof ApiAdminsRoute
@@ -340,6 +347,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/toolkit': typeof ToolkitRoute
   '/$username/projects': typeof UsernameProjectsRoute
   '/api/admin': typeof ApiAdminRoute
   '/api/admins': typeof ApiAdminsRoute
@@ -388,6 +396,7 @@ export interface FileRoutesById {
   '/owner': typeof OwnerRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/terms': typeof TermsRoute
+  '/toolkit': typeof ToolkitRoute
   '/$username/projects': typeof UsernameProjectsRoute
   '/api/admin': typeof ApiAdminRoute
   '/api/admins': typeof ApiAdminsRoute
@@ -437,6 +446,7 @@ export interface FileRouteTypes {
     | '/owner'
     | '/privacy'
     | '/terms'
+    | '/toolkit'
     | '/$username/projects'
     | '/api/admin'
     | '/api/admins'
@@ -483,6 +493,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/privacy'
     | '/terms'
+    | '/toolkit'
     | '/$username/projects'
     | '/api/admin'
     | '/api/admins'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/owner'
     | '/privacy'
     | '/terms'
+    | '/toolkit'
     | '/$username/projects'
     | '/api/admin'
     | '/api/admins'
@@ -578,6 +590,7 @@ export interface RootRouteChildren {
   OwnerRoute: typeof OwnerRouteWithChildren
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
+  ToolkitRoute: typeof ToolkitRoute
   UsernameProjectsRoute: typeof UsernameProjectsRoute
   ApiAdminRoute: typeof ApiAdminRoute
   ApiAdminsRoute: typeof ApiAdminsRoute
@@ -680,6 +693,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/toolkit': {
+      id: '/toolkit'
+      path: '/toolkit'
+      fullPath: '/toolkit'
+      preLoaderRoute: typeof ToolkitRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$username/': {
@@ -975,6 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   OwnerRoute: OwnerRouteWithChildren,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
+  ToolkitRoute: ToolkitRoute,
   UsernameProjectsRoute: UsernameProjectsRoute,
   ApiAdminRoute: ApiAdminRoute,
   ApiAdminsRoute: ApiAdminsRoute,

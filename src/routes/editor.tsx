@@ -56,7 +56,7 @@ const linkPlatforms = [
   ["website", "Website"], ["discord", "Discord"], ["github", "GitHub"],
   ["youtube", "YouTube"], ["twitch", "Twitch"], ["roblox", "Roblox"],
   ["x", "X"], ["instagram", "Instagram"], ["tiktok", "TikTok"],
-  ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["email", "Email"],
+  ["spotify", "Spotify"], ["soundcloud", "SoundCloud"],
 ] as const;
 
 function Editor() {

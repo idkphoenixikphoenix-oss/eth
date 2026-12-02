@@ -52,7 +52,7 @@ function ToolkitPage() {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { queueMicrotask(() => { void load(); }); }, [load]);
 
   const copy = useCallback(async (value: string, label: string) => {
     try {
@@ -126,7 +126,7 @@ function ToolkitPage() {
       ...[
         ["#758DEB","ETH blue"],["#8C9EFF","Soft indigo"],["#7FD1B9","Mint"],["#D79BE8","Violet"],["#E8B86B","Amber"],["#E58C9B","Rose"],["#D9DEE8","Silver"],["#7AA7D9","Steel"],
       ].map(([color,label]) => ({ title: label + " accent", description: "Apply " + color + " as your profile accent.", action: "Apply", run: () => void save({ accent: color }) })),
-      { title: "Random accent", description: "Generate and save a fresh color.", action: "Surprise me", run: () => void save({ accent: "#" + Math.floor(Math.random()*16777215).toString(16).padStart(6,"0") }) },
+      { title: "Random accent", description: "Cycle to a different accent color and save it.", action: "Surprise me", run: () => { const palette = ["#758DEB","#8C9EFF","#7FD1B9","#D79BE8","#E8B86B","#E58C9B","#D9DEE8","#7AA7D9"]; const next = palette[(palette.indexOf(member.accent.toUpperCase()) + 1 + palette.length) % palette.length]; void save({ accent: next }); } },
       { title: "Copy accent hex", description: "Copy your current accent color value.", action: "Copy hex", run: () => void copy(member.accent, "Accent color") },
       { title: "Contrast checker", description: "Measure accent contrast against the dark ETH background.", action: "Check contrast", run: () => setMessage("Accent contrast: " + contrastScore.toFixed(2) + ":1 · " + (contrastScore >= 4.5 ? "WCAG AA text target met" : "Use a lighter accent for small text")) },
       { title: "Copy CSS gradient", description: "Generate a reusable gradient from your accent.", action: "Copy CSS", run: () => void copy("background: " + gradient + ";", "CSS gradient") },
@@ -158,7 +158,7 @@ function ToolkitPage() {
     { heading: "SEO, embeds & integrations", subtitle: "Make your profile easier to share and connect.", items: [
       { title: "SEO description preview", description: "Preview the description search engines could use.", action: "Preview", run: () => setMessage((member.bio || member.title || member.displayName).slice(0, 160)) },
       { title: "Copy SEO description", description: "Copy a concise profile meta description.", action: "Copy SEO", run: () => void copy((member.displayName + " — " + (member.title || member.bio)).slice(0, 160), "SEO description") },
-      { title: "Generate status idea", description: "Pick a short status prompt to customize.", action: "Surprise me", run: () => setMessage("Status idea: " + statusIdeas[Math.floor(Math.random() * statusIdeas.length)]) },
+      { title: "Generate status idea", description: "Suggest a short status prompt to customize.", action: "Surprise me", run: () => setMessage("Status idea: " + statusIdeas[member.username.length % statusIdeas.length]) },
       { title: "Discord server ID check", description: "Validate the configured server widget ID.", action: "Validate", run: () => { const id = member.customization?.discordServerId ?? ""; setMessage(/^[0-9]{17,20}$/.test(id) ? "Discord server ID format is valid." : "No valid Discord server ID is configured.") } },
       { title: "Copy ETH Discord invite", description: "Copy the official ETH community invite.", action: "Copy invite", run: () => void copy("https://discord.gg/Zgfnu3j4h", "Discord invite") },
       { title: "Open Discord widget", description: "Preview your configured public server widget.", action: "Open widget", run: () => { const id = member.customization?.discordServerId ?? ""; if (/^[0-9]{17,20}$/.test(id)) window.open("https://discord.com/widget?id=" + id + "&theme=dark", "_blank", "noopener,noreferrer"); else setMessage("Add a valid server ID and enable the widget in the editor first.") } },

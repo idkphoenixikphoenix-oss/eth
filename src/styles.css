@@ -910,3 +910,7 @@ html[data-eth-profile-effects="false"] .profile-customized.profile-effect-none::
   animation-delay: var(--profile-entrance-delay, 0ms);
 }
 
+.profile-customized[data-section-spacing="compact"] .mt-8 { margin-top: 1.25rem !important; }
+.profile-customized[data-section-spacing="relaxed"] .mt-8 { margin-top: 2.75rem !important; }
+.profile-customized[data-section-spacing="compact"] .mt-6 { margin-top: 1rem !important; }
+.profile-customized[data-section-spacing="relaxed"] .mt-6 { margin-top: 2rem !important; }

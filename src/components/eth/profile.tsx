@@ -486,6 +486,7 @@ export function ProfileView({ m }: { m: Member }) {
   return (
     <div
       className={cn('profile-customized relative min-h-full', 'profile-cursor-' + customization.cursor, 'profile-effect-' + customization.effect, 'profile-entrance-' + customization.entrance, customization.cursorTrail && 'profile-has-trail')}
+      data-cursor-trail-style={customization.cursorTrailStyle ?? 'dots'}
       style={{
         '--profile-cursor-size': String(customization.cursorSize ?? 1),
         '--profile-cursor-color': customization.cursorColor ?? '#FFFFFF',

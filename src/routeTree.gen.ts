@@ -318,8 +318,6 @@ export interface FileRoutesByFullPath {
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/auth/register': typeof ApiAuthRegisterRoute
   '/api/community/feed': typeof ApiCommunityFeedRoute
-  '/api/community/feed': typeof ApiCommunityFeedRoute
-  '/api/community/feed': typeof ApiCommunityFeedRoute
   '/api/community/follow': typeof ApiCommunityFollowRoute
   '/api/community/notifications': typeof ApiCommunityNotificationsRoute
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute

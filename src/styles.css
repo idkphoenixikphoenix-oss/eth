@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;650;700;750;800;850;900&display=swap');
 @import 'tailwindcss' source('../');
 
 @import 'tw-animate-css';
@@ -17,8 +18,8 @@ code {
 }
 
 :root {
-  --font-body: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-heading: var(--font-body);
+  --font-body: 'Outfit', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'Outfit', ui-sans-serif, system-ui, sans-serif;
   --font-mono-eth: 'Geist Mono', ui-monospace, Menlo, monospace;
   --content-width: 68rem;
   --reading-width: 40rem;
@@ -134,7 +135,23 @@ html {
 }
 
 body {
-  letter-spacing: -0.005em;
+  letter-spacing: -0.012em;
+  font-feature-settings: 'ss01' on, 'cv11' on;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+button, input, textarea, select {
+  font-family: inherit;
+}
+
+button {
+  font-weight: 550;
 }
 
 ::selection {

@@ -130,7 +130,7 @@ function Editor() {
     setNotice("Editable profile backup downloaded.");
   }
 
-  function addLink(platform: string, title: string) {
+  function addLink(platform: Member["links"][number]["platform"], title: string) {
     set("links", [...(draft?.links ?? []), { id: crypto.randomUUID(), platform, title, url: "" }]);
   }
 
@@ -317,7 +317,7 @@ function Editor() {
           <section className="space-y-2">
             <h3 className="text-[11px] font-medium uppercase tracking-wider text-text-3">Profile utilities</h3>
             <div className="flex flex-wrap gap-2">
-              {[
+              {([
                 ["Copy profile URL", () => void copyValue(`https://ethereums.me/${draft.username}`)],
                 ["Copy username", () => void copyValue(draft.username)],
                 ["Copy display name", () => void copyValue(draft.displayName)],
@@ -357,7 +357,7 @@ function Editor() {
               <ToolButton label="Public visibility" onClick={() => set("visibility", "public")} />
               <ToolButton label="Unlisted visibility" onClick={() => set("visibility", "unlisted")} />
               <ToolButton label="Hidden visibility" onClick={() => set("visibility", "hidden")} />
-              <ToolButton label="Reset appearance" onClick={() => { set("accent", DEFAULT_PROFILE_CUSTOMIZATION.cursor === "default" ? "#758DEB" : "#758DEB"); set("layout", "default"); set("background", undefined); set("bannerUrl", undefined); }} />
+              <ToolButton label="Reset appearance" onClick={() => { set("accent", "#758DEB"); set("layout", "default"); set("background", undefined); set("bannerUrl", undefined); }} />
               <ToolButton label="Reset all effects" onClick={() => updateCustomization({ cursor: "default", cursorTrail: false, effect: "none", entrance: "fade" })} />
             </div>
           </section>

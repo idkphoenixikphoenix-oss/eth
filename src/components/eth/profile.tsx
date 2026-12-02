@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 import { ArrowUpRight, Check, Copy, Eye, MapPin, Share2, ThumbsDown, ThumbsUp, UserPlus, UserRoundCheck } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -494,7 +494,7 @@ export function ProfileView({ m }: { m: Member }) {
         '--profile-effect-color': customization.effectColor ?? '#FFFFFF',
         '--profile-entrance-duration': `${customization.entranceDuration ?? 650}ms`,
         '--profile-entrance-delay': `${customization.entranceDelay ?? 0}ms`,
-      } as React.CSSProperties}
+      } as CSSProperties}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('a, button, [role="button"]')) playSound('click')
       }}

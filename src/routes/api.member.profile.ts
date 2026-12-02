@@ -248,7 +248,7 @@ export const Route = createFileRoute('/api/member/profile')({
             const title = String(link.title ?? '').trim().slice(0, 80)
             const url = safeWeb(link.url)
             const platform = String(link.platform ?? 'website').trim().toLowerCase()
-            const allowedPlatforms = new Set(['website', 'discord', 'github', 'youtube', 'twitch', 'roblox', 'x', 'instagram', 'tiktok', 'spotify', 'soundcloud', 'email'])
+            const allowedPlatforms = new Set(['website', 'discord', 'github', 'youtube', 'twitch', 'roblox', 'x', 'instagram', 'tiktok', 'spotify', 'soundcloud'])
             if (!title || !url || !allowedPlatforms.has(platform)) continue
             statements.push(db.prepare(`
               INSERT INTO eth_social_links (id, profile_id, platform, title, url, sort_order)

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  ArrowLeft, ArrowUpRight, Check, Clipboard, Download, ExternalLink,
-  FileJson, Image, Palette, RefreshCw, ShieldCheck, Sparkles, Wrench,
+  ArrowLeft, ArrowUpRight, Clipboard, ExternalLink, RefreshCw,
+  ShieldCheck, Sparkles, Wrench,
 } from "lucide-react";
 import { SiteHeader } from "@/components/eth/site-header";
 import { SiteFooter } from "@/components/eth/site-footer";

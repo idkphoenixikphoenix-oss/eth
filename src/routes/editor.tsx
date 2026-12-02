@@ -125,8 +125,14 @@ function validateProfileDraft(profile: Member): string | null {
     return "Choose a valid six-digit accent color.";
   if (!["public", "unlisted", "hidden"].includes(profile.visibility))
     return "Choose a supported profile visibility.";
+  if (!["default", "minimal", "portfolio"].includes(profile.layout))
+    return "Choose a supported profile layout.";
   if (profile.links.length > 30 || profile.projects.length > 50 || profile.skills.length > 40)
     return "Your profile has reached a content limit.";
+  if (profile.skills.some((skill) => skill.length > 60))
+    return "A skill tag is over the 60-character limit.";
+  if (profile.links.some((link) => link.title.length > 80 || link.url.length > 500))
+    return "A social link is over its allowed length.";
   const allowedPlatforms = new Set(["website", "discord", "github", "youtube", "twitch", "roblox", "x", "instagram", "tiktok", "spotify", "soundcloud"]);
   for (const [index, link] of profile.links.entries()) {
     if (!link.title.trim() && !link.url.trim()) continue;
@@ -162,6 +168,12 @@ function validateProfileDraft(profile: Member): string | null {
         return `Project ${index + 1} has an invalid ${label}.`;
       }
     }
+    if (project.title.length > 100 || project.category.length > 60 || project.slug.length > 64)
+      return `Project ${index + 1} has a field over its allowed length.`;
+    if (!["In development", "Active", "Completed", "Archived"].includes(project.status))
+      return `Project ${index + 1} has an unsupported status.`;
+    if (project.technologies.length > 20 || project.technologies.some((technology) => technology.length > 60))
+      return `Project ${index + 1} has too many or oversized technology tags.`;
     if (project.summary.length > 500)
       return `Project ${index + 1} description is over 500 characters.`;
   }

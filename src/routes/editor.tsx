@@ -217,6 +217,20 @@ function Editor() {
     projectIndex?: number,
   ) {
     if (!file) return;
+    const maxBytes = category === "music" ? 15 * 1024 * 1024 : category === "avatar" ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+    const allowedMime = category === "music"
+      ? ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/x-wav", "audio/ogg", "audio/aac", "audio/flac", "audio/webm"]
+      : ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"];
+    if (!allowedMime.includes(file.type.toLowerCase())) {
+      setError(category === "music" ? "Use MP3, M4A, AAC, WAV, OGG, FLAC, or WebM audio." : "Use a PNG, JPG, WebP, GIF, or AVIF image.");
+      return;
+    }
+    if (file.size < 1 || file.size > maxBytes) {
+      setError(`This file must be smaller than ${Math.round(maxBytes / 1024 / 1024)} MB.`);
+      return;
+    }
+    setError("");
+    setNotice("");
     setUploading(category === "project" ? `project-${projectIndex}` : category);
     setError("");
     setNotice("");

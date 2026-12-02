@@ -52,7 +52,7 @@ export function ProfileTopBar({ m }: { m: Member }) {
         <Link to="/$username" params={{ username: m.username }} activeOptions={{ exact: true }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
           Profile
         </Link>
-        {m.projects.length > 0 && (
+        {m.customization?.showProjects !== false && m.projects.length > 0 && (
           <Link to="/$username/projects" params={{ username: m.username }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
             Projects
           </Link>
@@ -174,7 +174,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
       {m.discord?.activities?.[0] && <p className="mt-2 max-w-full truncate text-[11px] text-text-2">{m.discord.activities[0].name}{m.discord.activities[0].details ? ` · ${m.discord.activities[0].details}` : ''}</p>}
       {m.title && <p className="mt-3 text-sm text-text-2">{m.title}</p>}
       <BadgeRow ids={m.badges} definitions={m.badgeDetails} className={cn('mt-4', center && 'justify-center')} />
-      {m.status && (
+      {m.status && m.customization?.showStatus !== false && (
         <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-white/[0.03] px-3 py-1 text-xs text-text-2">
           <span className="size-1.5 rounded-full" style={{ background: m.accent }} aria-hidden="true" />
           {m.status}
@@ -185,6 +185,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
 }
 
 function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {
+  if (m.customization?.showLinks === false) return null
   if (variant === 'icons') {
     return (
       <ul className="flex flex-wrap justify-center gap-1.5">
@@ -226,7 +227,7 @@ function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {
 
 function DiscordServerWidget({ m }: { m: Member }) {
   const id = m.customization?.discordServerId ?? ''
-  if (m.customization?.discordWidgetEnabled !== true || !/^[0-9]{17,20}$/.test(id)) return null
+  if (m.customization?.showDiscordWidget === false || m.customization?.discordWidgetEnabled !== true || !/^[0-9]{17,20}$/.test(id)) return null
   return (
     <section className="mt-6 overflow-hidden rounded-xl border border-border bg-[#111214] p-3">
       <div className="mb-3 flex items-center justify-between">
@@ -278,6 +279,7 @@ function Reactions({ m }: { m: Member }) {
     finally { setBusy(false) }
   }
   const btn = (active: boolean) => cn('inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 font-mono text-xs tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50', active ? 'bg-white/[0.09] text-foreground' : 'text-text-2 hover:bg-white/[0.05] hover:text-foreground')
+  if (m.customization?.showReactions === false) return null
   return (
     <div className="flex items-center justify-between gap-3 text-xs text-text-3">
       <div className="flex items-center gap-1">
@@ -369,6 +371,7 @@ function CommentsPanel({ m }: { m: Member }) {
 }
 
 function Meta({ m }: { m: Member }) {
+  if (m.customization?.showMeta === false) return null
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-3">
       {m.location && (
@@ -382,7 +385,7 @@ function Meta({ m }: { m: Member }) {
 }
 
 function Skills({ m }: { m: Member }) {
-  if (!m.skills.length) return null
+  if (m.customization?.showSkills === false || !m.skills.length) return null
   return (
     <ul className="flex flex-wrap gap-1.5">
       {m.skills.map((s) => (
@@ -532,10 +535,10 @@ function DefaultLayout({ m }: { m: Member }) {
   return (
     <div className="eth-rise mx-auto w-full max-w-md px-4 pt-6 pb-16">
       <div className="glass rounded-2xl p-6 sm:p-7" style={{ boxShadow: `0 30px 80px -40px ${m.accent}40` }}>
-        <Identity m={m} />
-        <p className="mx-auto mt-5 max-w-sm text-center text-sm leading-relaxed text-text-2">{m.bio}</p>
+        <Identity m={m} align={m.customization?.layoutAlignment ?? 'center'} />
+        {m.customization?.showBio !== false && <p className="mx-auto mt-5 max-w-sm text-center text-sm leading-relaxed text-text-2">{m.bio}</p>}
         <div className="mt-6">
-          <Links m={m} variant="icons" />
+          <Links m={m} variant={m.customization?.linkStyle ?? 'icons'} />
           <DiscordServerWidget m={m} />
         </div>
         <div className="my-6 h-px bg-border" />
@@ -551,7 +554,7 @@ function DefaultLayout({ m }: { m: Member }) {
               </Link>
             }
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
               {m.projects.slice(0, 2).map((p) => <ProjectCard key={p.id} p={p} compact />)}
             </div>
           </Section>
@@ -569,8 +572,8 @@ function PortfolioLayout({ m }: { m: Member }) {
     <div className="eth-rise mx-auto grid w-full max-w-content gap-10 px-4 pt-8 pb-16 sm:px-6 lg:grid-cols-[20rem_1fr]">
       <aside className="space-y-6 lg:sticky lg:top-8 lg:self-start">
         <Identity m={m} align="left" />
-        <p className="text-sm leading-relaxed text-text-2">{m.bio}</p>
-        <Links m={m} variant="list" />
+        {m.customization?.showBio !== false && <p className="text-sm leading-relaxed text-text-2">{m.bio}</p>}
+        <Links m={m} variant={m.customization?.linkStyle ?? 'list'} />
         <DiscordServerWidget m={m} />
         <Skills m={m} />
         <Meta m={m} />
@@ -579,7 +582,7 @@ function PortfolioLayout({ m }: { m: Member }) {
       </aside>
       <div>
         <Section title="Selected work">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
             {m.projects.map((p) => <ProjectCard key={p.id} p={p} />)}
           </div>
         </Section>
@@ -598,10 +601,10 @@ function MinimalLayout({ m }: { m: Member }) {
           <p className="font-mono text-xs text-text-3">@{m.username}</p>
         </div>
       </div>
-      <p className="mt-5 text-sm leading-relaxed text-text-2">{m.bio}</p>
+      {m.customization?.showBio !== false && <p className="mt-5 text-sm leading-relaxed text-text-2">{m.bio}</p>}
       <BadgeRow ids={m.badges} definitions={m.badgeDetails} className="mt-4" />
       <div className="mt-6">
-        <Links m={m} variant="list" />
+        <Links m={m} variant={m.customization?.linkStyle ?? 'list'} />
         <DiscordServerWidget m={m} />
       </div>
       {m.projects.length > 0 && (

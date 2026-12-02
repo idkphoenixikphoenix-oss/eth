@@ -494,27 +494,6 @@ function Choice({
   );
 }
 
-function CustomizationSection({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-sm font-medium text-white">{title}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-text-3">
-          {description}
-        </p>
-      </div>
-      {children}
-    </section>
-  );
-}
 function ToggleRow({
   label,
   checked,

@@ -408,7 +408,20 @@ function Editor() {
                 <p className="-mt-3 text-[10px] text-text-3">2–20 lowercase letters, numbers or underscores. Your address: ethereums.me/{draft.username}</p>
                 <TextField label="Display name" value={draft.displayName} onChange={(value) => set("displayName", value.slice(0, 40))} />
                 <TextField label="Profile title" value={draft.title ?? ""} onChange={(value) => set("title", value || undefined)} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Copy profile URL" onClick={() => void copyValue("https://ethereums.me/" + draft.username)} /><ToolButton label="Copy identity" onClick={() => void copyValue(draft.displayName + " (@" + draft.username + ")")} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Copy profile URL" onClick={() => void copyValue("https://ethereums.me/" + draft.username)} />
+                  <ToolButton label="Copy identity" onClick={() => void copyValue(draft.displayName + " (@" + draft.username + ")")} />
+                  <ToolButton label="Copy username" onClick={() => void copyValue(draft.username)} />
+                  <ToolButton label="Copy display name" onClick={() => void copyValue(draft.displayName)} />
+                  <ToolButton label="Copy profile title" onClick={() => void copyValue(draft.title ?? "")} />
+                  <ToolButton label="Trim display name" onClick={() => set("displayName", draft.displayName.trim().replace(/\s+/g, " "))} />
+                  <ToolButton label="Title Case name" onClick={() => set("displayName", draft.displayName.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))} />
+                  <ToolButton label="lowercase name" onClick={() => set("displayName", draft.displayName.toLowerCase())} />
+                  <ToolButton label="UPPERCASE name" onClick={() => set("displayName", draft.displayName.toUpperCase())} />
+                  <ToolButton label="Use username as name" onClick={() => set("displayName", draft.username)} />
+                  <ToolButton label="Clear profile title" onClick={() => set("title", undefined)} />
+                  <ToolButton label="Slug preview" onClick={() => void copyValue(draft.username.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "avatar" && <EditorPanel title="Avatar" description="Set the image that represents you across ETH. Animated GIFs are supported.">

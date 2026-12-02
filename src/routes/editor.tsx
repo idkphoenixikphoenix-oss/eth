@@ -466,14 +466,30 @@ function Editor() {
                 </div>
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("avatar", event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "avatar" ? "Uploading…" : "Choose avatar file"}</span><span className="mt-1 block text-[10px] text-text-3">PNG · JPG · WebP · GIF · AVIF</span></label>
                 <TextField label="Avatar image URL" value={draft.avatarUrl ?? ""} onChange={(value) => set("avatarUrl", value || undefined)} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Remove avatar" onClick={() => set("avatarUrl", undefined)} /><ToolButton label="Copy image URL" onClick={() => void copyValue(draft.avatarUrl ?? "")} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Remove avatar" onClick={() => set("avatarUrl", undefined)} />
+                  <ToolButton label="Copy image URL" onClick={() => void copyValue(draft.avatarUrl ?? "")} />
+                  <ToolButton label="Open image" onClick={() => { if (draft.avatarUrl) window.open(draft.avatarUrl,"_blank","noopener,noreferrer"); }} />
+                  <ToolButton label="Use banner as avatar" onClick={() => set("avatarUrl",draft.bannerUrl)} />
+                  <ToolButton label="Use background as avatar" onClick={() => set("avatarUrl",draft.background)} />
+                  <ToolButton label="Use Discord avatar" onClick={() => set("avatarUrl",draft.discord?.avatarUrl)} />
+                  <ToolButton label="Reset to Discord avatar" onClick={() => set("avatarUrl",undefined)} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "banner" && <EditorPanel title="Profile banner" description="Give the top of your profile its own visual identity.">
                 {draft.bannerUrl ? <img src={draft.bannerUrl} alt="Banner preview" className="h-32 w-full rounded-lg border border-border object-cover" /> : <div className="grid h-32 place-items-center rounded-lg border border-dashed border-border text-xs text-text-3">No banner selected</div>}
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event) => { void uploadImage("banner", event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" /><span className="font-medium text-foreground">{uploading === "banner" ? "Uploading…" : "Upload banner artwork"}</span><span className="mt-1 block text-[10px] text-text-3">Wide images work best · GIF supported</span></label>
                 <TextField label="Banner image URL" value={draft.bannerUrl ?? ""} onChange={(value) => set("bannerUrl", value || undefined)} />
-                <div className="flex flex-wrap gap-2"><ToolButton label="Remove banner" onClick={() => set("bannerUrl", undefined)} /><ToolButton label="Copy banner URL" onClick={() => void copyValue(draft.bannerUrl ?? "")} /></div>
+                <div className="flex flex-wrap gap-2">
+                  <ToolButton label="Remove banner" onClick={() => set("bannerUrl", undefined)} />
+                  <ToolButton label="Copy banner URL" onClick={() => void copyValue(draft.bannerUrl ?? "")} />
+                  <ToolButton label="Open banner" onClick={() => { if (draft.bannerUrl) window.open(draft.bannerUrl,"_blank","noopener,noreferrer"); }} />
+                  <ToolButton label="Use avatar as banner" onClick={() => set("bannerUrl",draft.avatarUrl)} />
+                  <ToolButton label="Use background as banner" onClick={() => set("bannerUrl",draft.background)} />
+                  <ToolButton label="Set hero banner" onClick={() => set("bannerUrl","/img/hero.png")} />
+                  <ToolButton label="Reset banner" onClick={() => set("bannerUrl",undefined)} />
+                </div>
               </EditorPanel>}
 
               {activeCategory === "bio" && <EditorPanel title="About me" description="Write a short introduction. Keep it readable and make it sound like you.">

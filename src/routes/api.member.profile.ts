@@ -157,6 +157,7 @@ export const Route = createFileRoute('/api/member/profile')({
           }
 
           const db = database()
+          const projects = Array.isArray(profile.projects) ? profile.projects.slice(0, 50) : []
           const previous = await db.prepare(
             'SELECT username, display_name, title, bio, status, accent, avatar_url, banner_url, background_url FROM eth_profiles WHERE id = ? LIMIT 1'
           ).bind(profileId).first<{
@@ -226,7 +227,6 @@ export const Route = createFileRoute('/api/member/profile')({
             ? [...new Set(profile.skills.slice(0, 40).map((value) => String(value).trim()).filter((value) => value && value.length <= 60))]
             : []
           const links = Array.isArray(profile.links) ? profile.links.slice(0, 30) : []
-          const projects = Array.isArray(profile.projects) ? profile.projects.slice(0, 50) : []
           const avatarUrl = safeAsset(profile.avatarUrl)
           const bannerUrl = safeAsset(profile.bannerUrl)
           const backgroundUrl = safeAsset(profile.background)

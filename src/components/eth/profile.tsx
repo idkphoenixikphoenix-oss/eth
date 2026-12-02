@@ -584,6 +584,7 @@ function MinimalLayout({ m }: { m: Member }) {
       <BadgeRow ids={m.badges} definitions={m.badgeDetails} className="mt-4" />
       <div className="mt-6">
         <Links m={m} variant="list" />
+        <DiscordServerWidget m={m} />
       </div>
       {m.projects.length > 0 && (
         <div className="mt-8">

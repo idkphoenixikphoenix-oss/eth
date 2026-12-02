@@ -189,6 +189,9 @@ export const Route = createFileRoute('/api/member/profile')({
               ? String(rawCustomization.effect) : 'none',
             entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance))
               ? String(rawCustomization.entrance) : 'fade',
+            discordServerId: /^[0-9]{17,20}$/.test(String(rawCustomization.discordServerId ?? ''))
+              ? String(rawCustomization.discordServerId) : '',
+            discordWidgetEnabled: rawCustomization.discordWidgetEnabled === true,
           }
 
           const skills = Array.isArray(profile.skills)

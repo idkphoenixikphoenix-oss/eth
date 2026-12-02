@@ -505,7 +505,7 @@ function Editor() {
                   <ToolButton label="UPPERCASE name" onClick={() => set("displayName", draft.displayName.toUpperCase())} />
                   <ToolButton label="Use username as name" onClick={() => set("displayName", draft.username)} />
                   <ToolButton label="Clear profile title" onClick={() => set("title", undefined)} />
-                  <ToolButton label="Slug preview" onClick={() => void copyValue(draft.username.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
+                  <ToolButton label="Slug preview" onClick={() => void copyValue(draft.username.toLowerCase().replace(/[^a-z0-9_]/g, ""))} /><ToolButton label="Generate username from name" onClick={() => set("username",draft.displayName.toLowerCase().trim().replace(/[^a-z0-9_]+/g,"_").replace(/^_+|_+$/g,"").slice(0,20)||draft.username)} /><ToolButton label="Trim profile title" onClick={() => set("title",draft.title?.trim()||undefined)} /><ToolButton label="Title Case title" onClick={() => set("title",draft.title?.toLowerCase().replace(/\b[a-z]/g,(letter)=>letter.toUpperCase())||undefined)} /><ToolButton label="UPPERCASE title" onClick={() => set("title",draft.title?.toUpperCase()||undefined)} /><ToolButton label="lowercase title" onClick={() => set("title",draft.title?.toLowerCase()||undefined)} /><ToolButton label="Copy @handle" onClick={() => void copyValue("@"+draft.username)} />
                 </div>
               </EditorPanel>}
 

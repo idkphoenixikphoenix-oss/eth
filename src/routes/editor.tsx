@@ -447,27 +447,6 @@ function Editor() {
         </section>
       </div>
     </div>
-  );foreground"
-              >
-                Live page <ArrowUpRight className="size-3" />
-              </Link>
-            </div>
-          </div>
-          <div className="flex justify-center bg-background p-3">
-            <div
-              className={cn(
-                "relative isolate h-[640px] overflow-y-auto overflow-x-hidden rounded-lg border border-border transition-[width] duration-300",
-                device === "mobile" ? "w-[380px] max-w-full" : "w-full",
-              )}
-              inert
-            >
-              <ProfileBackdrop m={draft} contained />
-              <ProfileView m={draft} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 

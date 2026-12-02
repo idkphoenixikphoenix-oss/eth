@@ -236,9 +236,9 @@ function DiscordServerWidget({ m }: { m: Member }) {
       </div>
       <iframe
         title={`Discord server for ${m.displayName}`}
-        src={`https://discord.com/widget?id=${id}&theme=dark`}
+        src={`https://discord.com/widget?id=${id}&theme=${m.customization?.discordWidgetTheme ?? 'dark'}`}
         width="100%"
-        height="350"
+        height={m.customization?.discordWidgetHeight ?? 350}
         allow="clipboard-write"
         sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"
         className="w-full rounded-lg"

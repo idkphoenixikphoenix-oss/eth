@@ -486,6 +486,15 @@ export function ProfileView({ m }: { m: Member }) {
   return (
     <div
       className={cn('profile-customized relative min-h-full', 'profile-cursor-' + customization.cursor, 'profile-effect-' + customization.effect, 'profile-entrance-' + customization.entrance, customization.cursorTrail && 'profile-has-trail')}
+      style={{
+        '--profile-cursor-size': String(customization.cursorSize ?? 1),
+        '--profile-cursor-color': customization.cursorColor ?? '#FFFFFF',
+        '--profile-cursor-trail-density': String(customization.cursorTrailDensity ?? 2),
+        '--profile-effect-intensity': String(customization.effectIntensity ?? 0.35),
+        '--profile-effect-color': customization.effectColor ?? '#FFFFFF',
+        '--profile-entrance-duration': `${customization.entranceDuration ?? 650}ms`,
+        '--profile-entrance-delay': `${customization.entranceDelay ?? 0}ms`,
+      } as React.CSSProperties}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('a, button, [role="button"]')) playSound('click')
       }}

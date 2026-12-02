@@ -86,6 +86,18 @@ function shiftColor(hex: string, amount: number) {
   const { r, g, b } = colorRgb(hex);
   return rgbHex(r + (amount > 0 ? (255 - r) * amount : r * amount), g + (amount > 0 ? (255 - g) * amount : g * amount), b + (amount > 0 ? (255 - b) * amount : b * amount));
 }
+function relativeLuminance(hex: string) {
+  const { r, g, b } = colorRgb(hex);
+  const linear = [r, g, b].map((part) => {
+    const value = part / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+function contrastRatio(first: string, second: string) {
+  const values = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (values[0] + 0.05) / (values[1] + 0.05);
+}
 function colorHsl(hex: string) {
   const { r: rr, g: gg, b: bb } = colorRgb(hex);
   const r = rr / 255, g = gg / 255, b = bb / 255;
@@ -642,6 +654,7 @@ function Editor() {
 
               {activeCategory === "accent" && <EditorPanel title="Color system" description="Set the accent that carries through interactive details on your profile.">
                 <div className="flex items-center gap-3 rounded-lg border border-border p-3"><input type="color" aria-label="Custom accent color" value={draft.accent} onChange={(event) => set("accent", event.target.value)} className="size-12 cursor-pointer rounded-lg border-0 bg-transparent" /><div><p className="text-xs font-medium text-foreground">Custom accent</p><p className="mt-1 font-mono text-xs text-text-3">{draft.accent.toUpperCase()}</p></div></div>
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3"><div><p className="text-[10px] text-text-3">Contrast on black</p><p className="mt-1 font-mono text-sm text-foreground">{contrastRatio(draft.accent,"#000000").toFixed(2)}:1</p><p className="text-[10px] text-text-3">{contrastRatio(draft.accent,"#000000")>=4.5?"WCAG AA text pass":contrastRatio(draft.accent,"#000000")>=3?"Large text only":"Low contrast"}</p></div><div><p className="text-[10px] text-text-3">Contrast on white</p><p className="mt-1 font-mono text-sm text-foreground">{contrastRatio(draft.accent,"#FFFFFF").toFixed(2)}:1</p><p className="text-[10px] text-text-3">{contrastRatio(draft.accent,"#FFFFFF")>=4.5?"WCAG AA text pass":contrastRatio(draft.accent,"#FFFFFF")>=3?"Large text only":"Low contrast"}</p></div></div>
                 <div className="grid grid-cols-4 gap-2">{[["Ice","#94A6F4"],["Slate","#758DEB"],["Mint","#7FD1B9"],["Gold","#E8B86B"],["Lilac","#D79BE8"],["Silver","#A0A2A9"],["Rose","#E69AAE"],["Cyan","#75C9DE"],["Lime","#A9CF82"],["White","#F2F2F2"],["Red","#D87979"],["Violet","#9C83E8"],["Amber","#D99A54"],["Sky","#65A9E8"],["Coral","#E58D7D"],["Mono","#D0D0D0"]].map(([name,color]) => <button key={name} type="button" onClick={() => set("accent",color)} className={cn("flex items-center gap-2 rounded-md border px-2 py-2 text-[10px]",draft.accent.toLowerCase() === color.toLowerCase() ? "border-foreground bg-white/[0.06]" : "border-border")}><span className="size-3 rounded-full" style={{background:color}} />{name}</button>)}</div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Randomize accent" onClick={() => set("accent",["#758DEB","#94A6F4","#7FD1B9","#E8B86B","#D79BE8","#A0A2A9","#E69AAE","#75C9DE","#A9CF82","#F2F2F2","#D87979","#9C83E8","#D99A54","#65A9E8","#E58D7D","#D0D0D0"][Math.floor(Math.random()*16)])} />

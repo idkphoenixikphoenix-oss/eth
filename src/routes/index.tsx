@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { EthMark } from '@/components/eth/logo'
-import { EarthIntro } from '@/components/eth/earth-intro'
 import { MemberRow } from '@/components/eth/member-row'
 import { SiteFooter } from '@/components/eth/site-footer'
 import { SITE, type Member } from '@/lib/fixtures'
@@ -13,47 +12,12 @@ export const Route = createFileRoute('/')({
   component: Home,
 })
 
-type Phase = 'intro' | 'leaving' | 'main'
-type EntranceSettings = { enabled: boolean; duration: number; title: string; subtitle: string; skipLabel: string }
-const SESSION_KEY = 'eth:entered'
-
 function Home() {
-  const [phase, setPhase] = useState<Phase>('intro')
-  const [entrance, setEntrance] = useState<EntranceSettings>({ enabled: true, duration: 1200, title: 'Establishing connection', subtitle: 'A private network.', skipLabel: 'Enter ETH' })
-
-  useEffect(() => {
-    let active = true
-    let entered = false
-    try { entered = sessionStorage.getItem(SESSION_KEY) === '1' } catch { /* storage may be disabled */ }
-    fetch('/api/members?settings=1', { cache: 'no-store' })
-      .then(async (response) => response.ok ? await response.json() as { settings?: { entrance?: EntranceSettings } } : null)
-      .then((data) => {
-        if (!active) return
-        const next = data?.settings?.entrance
-        if (next) setEntrance((current) => ({ ...current, ...next }))
-        if (entered || next?.enabled === false) setPhase('main')
-      })
-      .catch(() => { if (entered && active) setPhase('main') })
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (entered) setPhase('main')
-    return () => { active = false }
-  }, [])
-
-  const enter = useCallback(() => {
-    try { sessionStorage.setItem(SESSION_KEY, '1') } catch { /* the intro still works without storage */ }
-    setPhase('leaving')
-    window.setTimeout(() => setPhase('main'), 650)
-  }, [])
-
   return (
     <div className="relative min-h-svh overflow-clip bg-black text-white">
-      {phase !== 'main' && entrance.enabled && <Intro phase={phase} onEnter={enter} settings={entrance} />}
-      <Main visible={phase === 'main' || phase === 'leaving'} />
+      <Main visible />
     </div>
   )
-}
-function Intro({ phase, onEnter, settings }: { phase: Phase; onEnter: () => void; settings: EntranceSettings }) {
-  return <EarthIntro phase={phase} onEnter={onEnter} settings={settings} />
 }
 type HomepageSettings = { eyebrow: string; headline: string; description: string; primaryLabel: string; primaryUrl: string; showCommunityStats: boolean; showFeaturedMembers: boolean }
 

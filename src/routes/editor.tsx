@@ -313,7 +313,7 @@ function Editor() {
               </EditorPanel>}
 
               {activeCategory === "privacy" && <EditorPanel title="Privacy & visibility" description="Control whether people can discover your profile by its public address.">
-                <ChoiceGroup label="Profile visibility" value={draft.visibility} options={[["public","Public"],["unlisted","Unlisted"],["hidden","Hidden"],["disabled","Disabled"],["draft","Draft"]]} onChange={(value) => set("visibility", value as Visibility)} />
+                <ChoiceGroup label="Profile visibility" value={draft.visibility} options={[["public","Public"],["unlisted","Unlisted"],["hidden","Hidden"]]} onChange={(value) => set("visibility", value as Visibility)} />
                 <div className="rounded-lg border border-border bg-background/30 p-3"><p className="text-xs font-medium text-foreground">{draft.visibility === "public" ? "Public profile" : draft.visibility === "unlisted" ? "Unlisted profile" : draft.visibility === "hidden" ? "Hidden profile" : draft.visibility === "disabled" ? "Disabled profile" : "Draft profile"}</p><p className="mt-1 text-[11px] leading-relaxed text-text-3">{draft.visibility === "public" ? "Your profile can be discovered and opened by visitors." : draft.visibility === "unlisted" ? "People with your direct link can reach your profile, but it is not listed publicly." : "Your profile is not presented as a normal public profile."}</p></div>
                 <ToolButton label="Set profile public" onClick={() => set("visibility", "public")} />
               </EditorPanel>}

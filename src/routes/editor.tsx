@@ -684,7 +684,7 @@ function Editor() {
                       }
                     />
                     <TextField
-                      label="URL"
+                      label="URL, username or invite code"
                       value={link.url}
                       onChange={(value) =>
                         set(

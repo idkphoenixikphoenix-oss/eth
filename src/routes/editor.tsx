@@ -431,20 +431,20 @@ function Editor() {
               {activeCategory === "bio" && <EditorPanel title="About me" description="Write a short introduction. Keep it readable and make it sound like you.">
                 <label className="block"><textarea value={draft.bio} onChange={(event) => set("bio", event.target.value.slice(0, 280))} rows={8} maxLength={280} placeholder="A little about yourself…" className="w-full resize-y rounded-lg border border-border bg-background/60 px-3 py-3 text-sm leading-relaxed outline-none focus:border-white/20" /><span className="mt-1 flex justify-between font-mono text-[10px] text-text-3"><span>{draft.bio.trim() ? draft.bio.trim().split(/\s+/).length + " words" : "Start writing"}</span><span>{draft.bio.length}/280</span></span></label>
                 <div className="flex flex-wrap gap-2">
-                  <ToolButton label="Trim spaces" onClick={() => set("bio", draft.bio.trim().replace(/[ \\t]+/g, " "))} />
-                  <ToolButton label="Remove line breaks" onClick={() => set("bio", draft.bio.replace(/\\s*\\n\\s*/g, " "))} />
-                  <ToolButton label="Compact paragraphs" onClick={() => set("bio", draft.bio.replace(/\\n{3,}/g, "\\n\\n").trim())} />
-                  <ToolButton label="Sentence case" onClick={() => set("bio", draft.bio.toLowerCase().replace(/(^|[.!?]\\s+)([a-z])/g, (_, prefix: string, letter: string) => prefix + letter.toUpperCase()))} />
-                  <ToolButton label="Title Case" onClick={() => set("bio", draft.bio.toLowerCase().replace(/\\b[a-z]/g, (letter) => letter.toUpperCase()))} />
+                  <ToolButton label="Trim spaces" onClick={() => set("bio", draft.bio.trim().replace(/[ \t]+/g, " "))} />
+                  <ToolButton label="Remove line breaks" onClick={() => set("bio", draft.bio.replace(/\s*\n\s*/g, " "))} />
+                  <ToolButton label="Compact paragraphs" onClick={() => set("bio", draft.bio.replace(/\n{3,}/g, "\n\n").trim())} />
+                  <ToolButton label="Sentence case" onClick={() => set("bio", draft.bio.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g, (_, prefix: string, letter: string) => prefix + letter.toUpperCase()))} />
+                  <ToolButton label="Title Case" onClick={() => set("bio", draft.bio.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))} />
                   <ToolButton label="UPPERCASE" onClick={() => set("bio", draft.bio.toUpperCase())} />
                   <ToolButton label="lowercase" onClick={() => set("bio", draft.bio.toLowerCase())} />
-                  <ToolButton label="Remove duplicate lines" onClick={() => set("bio", [...new Set(draft.bio.split("\\n").map((line) => line.trim()))].join("\\n"))} />
-                  <ToolButton label="Sort lines A–Z" onClick={() => set("bio", draft.bio.split("\\n").sort((a,b) => a.localeCompare(b)).join("\\n"))} />
-                  <ToolButton label="Reverse lines" onClick={() => set("bio", draft.bio.split("\\n").reverse().join("\\n"))} />
-                  <ToolButton label="Add bullet points" onClick={() => set("bio", draft.bio.split("\\n").map((line) => line.trim() && !/^[•-]\\s/.test(line) ? "• " + line.trim() : line).join("\\n"))} />
-                  <ToolButton label="Remove bullets" onClick={() => set("bio", draft.bio.replace(/^\\s*[•*-]\\s?/gm, ""))} />
+                  <ToolButton label="Remove duplicate lines" onClick={() => set("bio", [...new Set(draft.bio.split("\n").map((line) => line.trim()))].join("\n"))} />
+                  <ToolButton label="Sort lines A–Z" onClick={() => set("bio", draft.bio.split("\n").sort((a,b) => a.localeCompare(b)).join("\n"))} />
+                  <ToolButton label="Reverse lines" onClick={() => set("bio", draft.bio.split("\n").reverse().join("\n"))} />
+                  <ToolButton label="Add bullet points" onClick={() => set("bio", draft.bio.split("\n").map((line) => line.trim() && !/^[•-]\s/.test(line) ? "• " + line.trim() : line).join("\n"))} />
+                  <ToolButton label="Remove bullets" onClick={() => set("bio", draft.bio.replace(/^\s*[•*-]\s?/gm, ""))} />
                   <ToolButton label="Strip markdown" onClick={() => set("bio", draft.bio.replace(/[*_~`]/g, ""))} />
-                  <ToolButton label="Remove URLs" onClick={() => set("bio", draft.bio.replace(/https?:\\/\\/\\S+/gi, "").replace(/\\s{2,}/g, " ").trim())} />
+                  <ToolButton label="Remove URLs" onClick={() => set("bio", draft.bio.replace(/https?:\/\/\S+/gi, "").replace(/\s{2,}/g, " ").trim())} />
                   <ToolButton label="Reverse text" onClick={() => set("bio", [...draft.bio].reverse().join(""))} />
                   <ToolButton label="Clear bio" onClick={() => set("bio", "")} />
                   <ToolButton label="Copy bio" onClick={() => void copyValue(draft.bio)} />

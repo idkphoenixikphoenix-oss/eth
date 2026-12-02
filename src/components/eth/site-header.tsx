@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Bell, Menu, Rss } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -10,6 +11,24 @@ const nav = [
 ] as const
 
 const discordInvite = 'https://discord.gg/Zgfnu3j4h'
+
+function NotificationsLink({ mobile = false }: { mobile?: boolean }) {
+  const [unread, setUnread] = useState(0)
+  useEffect(() => {
+    let active = true
+    fetch('/api/community/notifications', { cache: 'no-store' })
+      .then(async response => response.ok ? await response.json() as { unreadCount?: number } : null)
+      .then(data => { if (active && data) setUnread(data.unreadCount ?? 0) })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [])
+  return (
+    <Link to="/notifications" className={mobile ? "inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground" : "relative inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"}>
+      <Bell className="size-3.5" /> Notifications
+      {unread > 0 && <span className="rounded-full bg-[#758DEB] px-1.5 py-0.5 font-mono text-[9px] leading-none text-white">{unread > 99 ? '99+' : unread}</span>}
+    </Link>
+  )
+}
 
 export function SiteHeader({ transparent }: { transparent?: boolean }) {
   return (
@@ -35,7 +54,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
             </Link>
           ))}
           <Link to="/feed" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
-          <Link to="/notifications" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Bell className="size-3.5" /> Notifications</Link>
+          <NotificationsLink />
           <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground">
             Discord
           </a>
@@ -60,7 +79,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
                 </Link>
               ))}
               <Link to="/feed" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
-              <Link to="/notifications" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Bell className="size-3.5" /> Notifications</Link>
+              <NotificationsLink mobile />
               <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
                 Discord
               </a>

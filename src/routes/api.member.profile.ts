@@ -255,6 +255,18 @@ export const Route = createFileRoute('/api/member/profile')({
             backgroundPositionY: Number.isFinite(Number(rawCustomization.backgroundPositionY)) ? Math.max(0, Math.min(100, Number(rawCustomization.backgroundPositionY))) : 50,
             backgroundBrightness: Number.isFinite(Number(rawCustomization.backgroundBrightness)) ? Math.max(10, Math.min(100, Number(rawCustomization.backgroundBrightness))) : 32,
             backgroundBlur: Number.isFinite(Number(rawCustomization.backgroundBlur)) ? Math.max(0, Math.min(12, Number(rawCustomization.backgroundBlur))) : 2,
+            layoutAlignment: ["center", "left"].includes(String(rawCustomization.layoutAlignment)) ? String(rawCustomization.layoutAlignment) : "center",
+            linkStyle: ["icons", "list"].includes(String(rawCustomization.linkStyle)) ? String(rawCustomization.linkStyle) : "icons",
+            projectColumns: [1, 2, 3].includes(Number(rawCustomization.projectColumns)) ? Number(rawCustomization.projectColumns) : 2,
+            sectionSpacing: ["compact", "normal", "relaxed"].includes(String(rawCustomization.sectionSpacing)) ? String(rawCustomization.sectionSpacing) : "normal",
+            showBio: rawCustomization.showBio !== false,
+            showLinks: rawCustomization.showLinks !== false,
+            showProjects: rawCustomization.showProjects !== false,
+            showSkills: rawCustomization.showSkills !== false,
+            showMeta: rawCustomization.showMeta !== false,
+            showStatus: rawCustomization.showStatus !== false,
+            showReactions: rawCustomization.showReactions !== false,
+            showDiscordWidget: rawCustomization.showDiscordWidget !== false,
           }
 
           const skills = Array.isArray(profile.skills)

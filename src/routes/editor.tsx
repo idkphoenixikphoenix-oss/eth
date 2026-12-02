@@ -52,6 +52,12 @@ const backgrounds = [
   "/img/hero.png",
 ];
 const visibilities: Visibility[] = ["public", "unlisted", "hidden"];
+const linkPlatforms = [
+  ["website", "Website"], ["discord", "Discord"], ["github", "GitHub"],
+  ["youtube", "YouTube"], ["twitch", "Twitch"], ["roblox", "Roblox"],
+  ["x", "X"], ["instagram", "Instagram"], ["tiktok", "TikTok"],
+  ["spotify", "Spotify"], ["soundcloud", "SoundCloud"], ["email", "Email"],
+] as const;
 
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
@@ -647,20 +653,22 @@ function Editor() {
                         <Trash2 className="size-3.5 text-text-3" />
                       </button>
                     </div>
-                    <TextField
-                      label="Platform"
-                      value={link.platform}
-                      onChange={(value) =>
-                        set(
-                          "links",
-                          draft.links.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, platform: value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
+                    <label className="block space-y-1.5">
+                      <span className="block text-xs text-text-2">Platform</span>
+                      <select
+                        value={link.platform}
+                        onChange={(event) => set("links", draft.links.map((item, itemIndex) =>
+                          itemIndex === index ? {
+                            ...item,
+                            platform: event.target.value,
+                            title: item.title || (linkPlatforms.find(([id]) => id === event.target.value)?.[1] ?? "Link"),
+                          } : item,
+                        ))}
+                        className="h-9 w-full rounded-md border border-border bg-black/30 px-3 text-xs text-foreground outline-none focus:border-white/30"
+                      >
+                        {linkPlatforms.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                    </label>
                     <TextField
                       label="Label"
                       value={link.title}
@@ -691,6 +699,27 @@ function Editor() {
                     />
                   </div>
                 ))}
+                <section className="space-y-3 rounded-lg border border-border p-3">
+                  <div>
+                    <h2 className="text-xs font-medium text-text-2">Discord server widget</h2>
+                    <p className="mt-1 text-[11px] leading-relaxed text-text-3">Embed your community server on your public profile. Enable Server Widget in Discord → Server Settings → Widget first.</p>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-text-2">
+                    <input
+                      type="checkbox"
+                      checked={draft.customization?.discordWidgetEnabled === true}
+                      onChange={(event) => updateCustomization({ discordWidgetEnabled: event.target.checked })}
+                      className="accent-[#758DEB]"
+                    />
+                    Show server widget on my profile
+                  </label>
+                  <TextField
+                    label="Discord server ID"
+                    value={draft.customization?.discordServerId ?? ""}
+                    onChange={(value) => updateCustomization({ discordServerId: value.replace(/\\D/g, "").slice(0, 20) })}
+                  />
+                  <p className="text-[10px] text-text-3">Find it by enabling Developer Mode, then right-clicking your server and choosing Copy Server ID. The widget must be publicly enabled by a server admin.</p>
+                </section>
                 <div className="flex items-center justify-between pt-3">
                   <h2 className="text-xs font-medium text-text-2">Projects</h2>
                   <button

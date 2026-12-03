@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/members')({
         try {
           rows = await db.select({ key: platformSettings.key, value: platformSettings.value })
             .from(platformSettings)
-            .where(inArray(platformSettings.key, ['homepage', 'discovery', 'appearance', 'entrance', 'templates', 'effects', 'cursor', 'sounds', 'integrations', 'settings']))
+            .where(inArray(platformSettings.key, ['homepage', 'discovery', 'appearance', 'entrance', 'templates', 'effects', 'cursor', 'sounds', 'integrations', 'settings', 'arcade']))
           badgeDefinitions = await db.select({ id: badges.id, name: badges.name, description: badges.description, color: badges.color, variant: badges.variant }).from(badges).where(eq(badges.visible, true)).orderBy(asc(badges.name))
         } catch {
           // Keep the public directory available while a deployment is awaiting its settings migration.
@@ -31,6 +31,7 @@ export const Route = createFileRoute('/api/members')({
         const sounds = saved.sounds ?? {}
         const integrations = saved.integrations ?? {}
         const siteSettings = saved.settings ?? {}
+        const arcade = saved.arcade ?? {}
         const supportCandidate = typeof siteSettings.supportContact === 'string' ? siteSettings.supportContact.trim().slice(0, 254) : ''
         let supportContact = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportCandidate) ? supportCandidate : ''
         if (!supportContact) {
@@ -105,6 +106,18 @@ export const Route = createFileRoute('/api/members')({
               presenceEnabled: integrations.presenceEnabled !== false,
               musicEnabled: integrations.musicEnabled !== false,
               mediaEnabled: integrations.mediaEnabled !== false,
+            },
+            arcade: {
+              enabled: arcade.enabled !== false,
+              tabLabel: safeString(arcade.tabLabel, 'Arcade', 24),
+              pageTitle: safeString(arcade.pageTitle, 'ETH Arcade', 48),
+              subtitle: safeString(arcade.subtitle, 'A little risk. Absolutely nothing at stake.', 120),
+              games: Object.fromEntries(['mines', 'coinflip', 'dice', 'slots', 'crash', 'market'].map((key) => [key, (arcade.games as Record<string, unknown> | undefined)?.[key] !== false])),
+              gameTitles: Object.fromEntries(['mines', 'coinflip', 'dice', 'slots', 'crash', 'market'].map((key) => [key, safeString((arcade.gameTitles as Record<string, unknown> | undefined)?.[key], '', 32)])),
+              badges: Array.isArray(arcade.badges) ? arcade.badges.slice(0, 3).map((badge, index) => {
+                const item = badge && typeof badge === 'object' ? badge as Record<string, unknown> : {};
+                return { id: ['arcade-member', 'high-roller', 'market-maker'][index], name: safeString(item.name, ['Arcade Member', 'High Roller', 'Market Maker'][index], 32), icon: safeString(item.icon, ['🎮', '💎', '📈'][index], 160) };
+              }) : [{ id: 'arcade-member', name: 'Arcade Member', icon: '🎮' }, { id: 'high-roller', name: 'High Roller', icon: '💎' }, { id: 'market-maker', name: 'Market Maker', icon: '📈' }],
             },
           },
         })

@@ -254,6 +254,7 @@ export const Route = createFileRoute('/api/admin')({
                 }
                 return { views: safe('views'), likes: safe('likes'), dislikes: safe('dislikes'), followers: safe('followers'), comments: safe('comments') }
               })(),
+              fakeComments: Array.isArray(rawCustomization.fakeComments) ? rawCustomization.fakeComments.slice(0, 50).map((item) => String(item).trim().slice(0, 500)).filter(Boolean) : [],
             }
 
             const statements: unknown[] = [

@@ -58,7 +58,7 @@ export const Route = createFileRoute('/api/profiles/$username')({
           parentId: null,
           displayOnly: true,
         }))
-        return json({ enabled: true, comments: [...rows, ...displayComments].slice(0, 50) })
+        return json({ enabled: true, comments: [...displayComments, ...rows].slice(0, 50) })
       }
 
       if (url.searchParams.get('reactions') === '1') {

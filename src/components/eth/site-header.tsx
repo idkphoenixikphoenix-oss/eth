@@ -37,6 +37,14 @@ function NotificationsLink({ mobile = false }: { mobile?: boolean }) {
 }
 
 export function SiteHeader({ transparent }: { transparent?: boolean }) {
+  const [arcade, setArcade] = useState({ enabled: true, label: 'Arcade' })
+  useEffect(() => {
+    let active = true
+    fetch('/api/members?settings=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+      if (active && data?.settings?.arcade) setArcade({ enabled: data.settings.arcade.enabled !== false, label: typeof data.settings.arcade.tabLabel === 'string' ? data.settings.arcade.tabLabel : 'Arcade' })
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
   return (
     <header
       className={cn(
@@ -60,7 +68,8 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
             </Link>
           ))}
           <Link to="/social" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><MessageCircle className="size-3.5" /> Social</Link>
-          <Link to="/feed" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>\n          {arcade.enabled && <Link to="/arcade" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Gamepad2 className="size-3.5" /> {arcade.label}</Link>}
+          <Link to="/feed" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
+          {arcade.enabled && <Link to="/arcade" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Gamepad2 className="size-3.5" /> {arcade.label}</Link>}
           <NotificationsLink />
           <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground">
             Discord
@@ -86,7 +95,8 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
                 </Link>
               ))}
               <Link to="/social" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><MessageCircle className="size-3.5" /> Social</Link>
-              <Link to="/feed" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>\n              {arcade.enabled && <Link to="/arcade" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Gamepad2 className="size-3.5" /> {arcade.label}</Link>}
+              <Link to="/feed" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
+              {arcade.enabled && <Link to="/arcade" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Gamepad2 className="size-3.5" /> {arcade.label}</Link>}
               <NotificationsLink mobile />
               <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">
                 Discord

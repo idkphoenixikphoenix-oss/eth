@@ -182,6 +182,7 @@ function SocialPage() {
 
   if (loading) return <main className="min-h-svh bg-black"><SiteHeader /><div className="mx-auto max-w-6xl px-5 py-20 text-sm text-white/45">Opening your corner of ETH…</div></main>
   if (error) return <main className="min-h-svh bg-black"><SiteHeader /><div className="mx-auto max-w-lg px-5 py-24 text-center"><div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/[.04]"><Sparkles className="size-6" /></div><h1 className="text-2xl font-bold">Social starts with you.</h1><p className="mt-2 text-sm text-white/45">{error}</p><Link to="/login" className="mt-6 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Sign in to ETH</Link></div></main>
+  if (!home) return <main className="min-h-svh bg-black"><SiteHeader /><div className="mx-auto max-w-lg px-5 py-24 text-center"><h1 className="text-2xl font-bold">Social couldn't load.</h1><p className="mt-2 text-sm text-white/45">Try refreshing the page.</p><button onClick={() => window.location.reload()} className="mt-6 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Refresh</button></div></main>
 
   const activeStory = storyIndex === null ? null : storiesByPerson[storyIndex]?.[0]
   const currentStories = storyIndex === null ? [] : storiesByPerson[storyIndex] ?? []

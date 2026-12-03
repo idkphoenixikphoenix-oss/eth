@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS eth_username_slots (
   username TEXT NOT NULL,
   username_lower TEXT NOT NULL UNIQUE,
   is_public INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 
 CREATE INDEX IF NOT EXISTS eth_username_slots_profile_idx

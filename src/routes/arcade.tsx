@@ -102,7 +102,7 @@ function Arcade() {
   const currentGameId = visibleGames.some(item => item.id === game) ? game : (visibleGames[0]?.id ?? '')
   const activeGame = visibleGames.find(item => item.id === currentGameId)
   const titles = config.gameTitles ?? {}
-  const activeBadges = config.badges ?? defaults.badges
+  const activeBadges = config.badges ?? defaults.badges ?? []
   const multiplier = useMemo(() => revealed.length ? Math.min(25, 1 + revealed.length * 0.18 + mineCount * 0.07) : 1, [revealed.length, mineCount])
   const selectGame = (id: string) => { setGame(id); setNotice('Ready when you are.') }
   const startMines = () => {

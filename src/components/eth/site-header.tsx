@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Bell, Menu, Rss } from 'lucide-react'
+import { Bell, Menu, MessageCircle, Rss } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Wordmark } from './logo'
 import { cn } from '@/lib/utils'
@@ -59,6 +59,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
               {n.label}
             </Link>
           ))}
+          <Link to="/social" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><MessageCircle className="size-3.5" /> Social</Link>
           <Link to="/feed" className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
           <NotificationsLink />
           <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-1.5 text-text-2 transition-colors hover:text-foreground">
@@ -84,6 +85,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
                   {n.label}
                 </Link>
               ))}
+              <Link to="/social" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><MessageCircle className="size-3.5" /> Social</Link>
               <Link to="/feed" className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground"><Rss className="size-3.5" /> Feed</Link>
               <NotificationsLink mobile />
               <a href={discordInvite} target="_blank" rel="noreferrer" className="rounded-md px-3 py-2 text-text-2 hover:bg-white/5 hover:text-foreground">

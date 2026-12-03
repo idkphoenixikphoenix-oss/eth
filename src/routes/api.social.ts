@@ -41,6 +41,21 @@ async function isBlocked(first: string, second: string) {
   ).bind(first, second, second, first).first<{ found: number }>())
 }
 
+async function visiblePost(postId: string, viewerId: string) {
+  return !!(await database().prepare(`
+    SELECT p.id FROM eth_social_posts p
+    JOIN accounts a ON a.id = p.account_id
+    JOIN profiles pr ON pr.account_id = a.id
+    JOIN eth_profiles ep ON ep.id = pr.id
+    WHERE p.id = ? AND a.account_status = 'active' AND ep.account_state = 'active'
+      AND (a.id = ? OR ep.visibility IN ('public','unlisted'))
+      AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b
+        WHERE (b.blocker_id = ? AND b.blocked_id = a.id)
+           OR (b.blocker_id = a.id AND b.blocked_id = ?))
+    LIMIT 1
+  `).bind(postId, viewerId, viewerId, viewerId).first<{ id: string }>());
+}
+
 export const Route = createFileRoute('/api/social')({
   server: { handlers: {
     GET: async ({ request }) => {
@@ -140,6 +155,7 @@ export const Route = createFileRoute('/api/social')({
         }
         if (view === 'comments') {
           const postId = new URL(request.url).searchParams.get('postId') || ''
+          if (!(await visiblePost(postId, account.id))) return json({ error: 'Post not found.' }, 404)
           const rows = await db.prepare(`
             SELECT c.id, c.body, c.created_at AS createdAt, a.username,
                    ep.display_name AS displayName, ep.avatar_url AS avatarUrl
@@ -229,8 +245,7 @@ export const Route = createFileRoute('/api/social')({
           const postId = String(body.postId ?? '')
           const reaction = String(body.reaction ?? 'like')
           if (!['like', 'love', 'fire'].includes(reaction)) return json({ error: 'Unsupported reaction.' }, 400)
-          const post = await db.prepare('SELECT id FROM eth_social_posts WHERE id = ?').bind(postId).first<{ id: string }>()
-          if (!post) return json({ error: 'Post not found.' }, 404)
+          if (!(await visiblePost(postId, account.id))) return json({ error: 'Post not found.' }, 404)
           const current = await db.prepare('SELECT reaction FROM eth_social_post_reactions WHERE post_id = ? AND account_id = ?').bind(postId, account.id).first<{ reaction: string }>()
           if (current?.reaction === reaction) await db.prepare('DELETE FROM eth_social_post_reactions WHERE post_id = ? AND account_id = ?').bind(postId, account.id).run()
           else await db.prepare('INSERT INTO eth_social_post_reactions (post_id, account_id, reaction, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(post_id, account_id) DO UPDATE SET reaction = excluded.reaction, created_at = excluded.created_at').bind(postId, account.id, reaction, now).run()
@@ -240,16 +255,26 @@ export const Route = createFileRoute('/api/social')({
           const postId = String(body.postId ?? '')
           const text = typeof body.body === 'string' ? body.body.trim() : ''
           if (!text || text.length > 500) return json({ error: 'Comments must be 1–500 characters.' }, 400)
-          const post = await db.prepare('SELECT id FROM eth_social_posts WHERE id = ?').bind(postId).first<{ id: string }>()
-          if (!post) return json({ error: 'Post not found.' }, 404)
+          if (!(await visiblePost(postId, account.id))) return json({ error: 'Post not found.' }, 404)
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_comments (id, post_id, account_id, body, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, postId, account.id, text, now).run()
           return json({ ok: true, id })
         }
         if (action === 'view_story') {
           const storyId = String(body.storyId ?? '')
-          const story = await db.prepare('SELECT account_id FROM eth_social_stories WHERE id = ? AND expires_at > ?').bind(storyId, now).first<{ account_id: string }>()
-          if (!story) return json({ error: 'Story expired.' }, 404)
+          const story = await db.prepare(`
+            SELECT s.account_id FROM eth_social_stories s
+            JOIN accounts a ON a.id = s.account_id
+            JOIN profiles p ON p.account_id = a.id
+            JOIN eth_profiles ep ON ep.id = p.id
+            WHERE s.id = ? AND s.expires_at > ? AND a.account_status = 'active'
+              AND ep.account_state = 'active' AND (a.id = ? OR ep.visibility IN ('public','unlisted'))
+              AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b
+                WHERE (b.blocker_id = ? AND b.blocked_id = a.id)
+                   OR (b.blocker_id = a.id AND b.blocked_id = ?))
+            LIMIT 1
+          `).bind(storyId, now, account.id, account.id, account.id).first<{ account_id: string }>()
+          if (!story) return json({ error: 'Story unavailable.' }, 404)
           if (story.account_id !== account.id) await db.prepare('INSERT OR IGNORE INTO eth_social_story_views (story_id, viewer_id, viewed_at) VALUES (?, ?, ?)').bind(storyId, account.id, now).run()
           return json({ ok: true })
         }

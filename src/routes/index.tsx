@@ -25,10 +25,10 @@ function Main({ visible }: { visible: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
   const roster = members.filter((member) => member.featured).slice(0, 5)
   const rosterRef = useRef<HTMLElement>(null)
-  const [homepage, setHomepage] = useState<HomepageSettings>({ eyebrow: 'ETH', headline: 'A private network.', description: 'Invite-only profiles and projects.', primaryLabel: 'Discover', primaryUrl: '/discover', showCommunityStats: true, showFeaturedMembers: true })
+  const [arcadeNav, setArcadeNav] = useState({ enabled: true, label: 'Arcade' })\n  const [homepage, setHomepage] = useState<HomepageSettings>({ eyebrow: 'ETH', headline: 'A private network.', description: 'Invite-only profiles and projects.', primaryLabel: 'Discover', primaryUrl: '/discover', showCommunityStats: true, showFeaturedMembers: true })
   useEffect(() => {
     let active = true
-    fetch('/api/members', { cache: 'no-store' }).then((response) => { if (!response.ok) throw new Error('Could not load the community'); return response.json() as Promise<{ members?: Member[]; settings?: { homepage?: HomepageSettings } }> }).then((data) => { if (active) { setMembers(data.members ?? []); if (data.settings?.homepage) setHomepage((current) => ({ ...current, ...data.settings!.homepage })) } }).catch(() => {})
+    fetch('/api/members', { cache: 'no-store' }).then((response) => { if (!response.ok) throw new Error('Could not load the community'); return response.json() as Promise<{ members?: Member[]; settings?: { homepage?: HomepageSettings; arcade?: { enabled?: boolean; tabLabel?: string } } }> }).then((data) => { if (active) { setMembers(data.members ?? []); if (data.settings?.homepage) setHomepage((current) => ({ ...current, ...data.settings!.homepage })); if (data.settings?.arcade) setArcadeNav({ enabled: data.settings.arcade.enabled !== false, label: data.settings.arcade.tabLabel || 'Arcade' }) } }).catch(() => {})
     return () => { active = false }
   }, [])
 
@@ -55,7 +55,7 @@ function Main({ visible }: { visible: boolean }) {
           </Link>
           <nav className="flex items-center gap-1 text-xs sm:gap-2 sm:text-sm" aria-label="Main">
             <Link to="/members" className="eth-nav-link">Members</Link>
-            <Link to="/discover" className="eth-nav-link">Discover</Link>
+            <Link to="/discover" className="eth-nav-link">Discover</Link>\n            {arcadeNav.enabled && <Link to="/arcade" className="eth-nav-link">{arcadeNav.label}</Link>}
             <Link to="/login" className="eth-button eth-button-secondary ml-1">Sign in</Link>
           </nav>
         </header>

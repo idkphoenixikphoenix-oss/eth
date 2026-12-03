@@ -306,7 +306,7 @@ export const Route = createFileRoute('/api/social')({
         }
         if (action === 'leave_group' || action === 'remove_group_member') {
           const conversationId = String(body.conversationId ?? '')
-          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND (SELECT COUNT(*) FROM eth_social_participants p WHERE p.conversation_id = c.id) > 2 LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
+          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND c.title IS NOT NULL LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
           if (!group) return json({ error: 'Group not found.' }, 404)
           const targetId = action === 'leave_group' ? account.id : String(body.accountId ?? '')
           if (action === 'remove_group_member' && group.created_by !== account.id && group.role !== 'admin') return json({ error: 'Only group admins can remove members.' }, 403)

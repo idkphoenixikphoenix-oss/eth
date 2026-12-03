@@ -13,10 +13,10 @@ type Message = { id: string; body: string; mediaAssetId: string | null; createdA
 type Comment = { id: string; body: string; createdAt: number; username: string; displayName: string; avatarUrl: string | null }
 type Home = { me: Person; stories: Story[]; posts: Post[]; inbox: InboxItem[]; followingCount: number }
 
-async function uploadImage(file: File) {
+async function uploadImage(file: File, category = 'social') {
   const form = new FormData()
   form.set('file', file)
-  form.set('category', 'social')
+  form.set('category', category)
   const response = await fetch('/api/member/media', { method: 'POST', body: form })
   const data = await response.json() as { url?: string; id?: string; error?: string }
   if (!response.ok || !data.id) throw new Error(data.error || 'Image upload failed.')
@@ -127,7 +127,7 @@ function SocialPage() {
     if (!conversation || busy || (!messageDraft.trim() && !file)) return
     setBusy(true); setNotice('')
     try {
-      const mediaAssetId = file ? await uploadImage(file) : null
+      const mediaAssetId = file ? await uploadImage(file, 'social_message') : null
       await socialAction({ action: 'send_message', conversationId: conversation.conversationId, body: messageDraft.trim(), mediaAssetId })
       setMessageDraft('')
       await loadMessages(conversation.conversationId)

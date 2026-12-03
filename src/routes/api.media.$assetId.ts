@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/media/$assetId")({
             "content-type":
               object.httpMetadata?.contentType ?? asset.content_type,
             "content-disposition": "inline",
-            "cache-control": "public, max-age=31536000, immutable",
+            "cache-control": asset.category === "social_message" ? "private, no-store" : "public, max-age=31536000, immutable",
             "x-content-type-options": "nosniff",
             ...(object.httpEtag ? { etag: object.httpEtag } : {}),
           },

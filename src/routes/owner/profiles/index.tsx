@@ -1,31 +1,12 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
-import { Avatar } from '@/components/eth/avatar'
-import { MEMBERS } from '@/lib/fixtures'
-import { StatePill } from '@/components/eth/state-pill'
-
-export const Route = createFileRoute('/owner/profiles/')({
-  component: () => (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Profiles</h1>
-        <p className="mt-0.5 text-sm text-text-2">Pick a profile to edit. Only owners can change profile content.</p>
-      </div>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {MEMBERS.map((m) => (
-          <li key={m.id}>
-            <Link to="/owner/profiles/$id" params={{ id: m.id }} className="group flex items-center gap-3 rounded-xl border border-border bg-eth-bg-2 p-3 transition-colors hover:border-white/15">
-              <Avatar name={m.displayName} accent={m.accent} size="md" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{m.displayName}</p>
-                <p className="font-mono text-[11px] text-text-3">@{m.username} · {m.layout}</p>
-              </div>
-              <StatePill value={m.visibility} />
-              <ArrowRight className="size-4 text-text-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  ),
-})
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { ArrowRight, Plus } from 'lucide-react'
+import { api } from '@/lib/api'
+export const Route=createFileRoute('/owner/profiles/')({component:Profiles})
+type Profile={id:string;account_id:string|null;username:string;display_name:string;visibility:string;layout:string;email:string|null}
+function Profiles(){const[profiles,setProfiles]=useState<Profile[]>([]);const[error,setError]=useState('');const[loading,setLoading]=useState(true);const navigate=useNavigate()
+ useEffect(()=>{api<{profiles:Profile[]}>('/api/admin/profiles').then(x=>setProfiles(x.profiles)).catch(e=>setError(e instanceof Error?e.message:'Could not load profiles.')).finally(()=>setLoading(false))},[])
+ return <div className="space-y-5"><header className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">Profiles</h1><p className="mt-1 text-sm text-text-2">Manage member profiles, including your own owner profile.</p></div><button onClick={()=>void navigate({to:'/owner/profiles/create'})} className="inline-flex h-9 items-center gap-2 rounded-lg bg-foreground px-3 text-sm text-background"><Plus className="size-4"/>Create profile</button></header>
+ {error&&<p role="alert" className="rounded border border-red-400/20 p-3 text-sm text-red-200">{error}</p>}{loading&&<p role="status" className="text-sm text-text-3">Loading profiles…</p>}
+ {!loading&&!error&&!profiles.length&&<div className="rounded-xl border border-border bg-eth-bg-2 p-8 text-center"><p className="text-sm">No profiles have been created.</p><p className="mt-1 text-xs text-text-3">Create a profile for yourself or any registered account.</p></div>}
+ <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{profiles.map(p=><li key={p.id}><Link to="/owner/profiles/$id" params={{id:p.id}} className="flex items-center gap-3 rounded-xl border border-border bg-eth-bg-2 p-4 hover:border-white/20"><div className="grid size-10 shrink-0 place-items-center rounded-full bg-white/5 font-mono text-sm">{p.display_name.slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm">{p.display_name}</p><p className="truncate font-mono text-xs text-text-3">@{p.username}{p.email?` · ${p.email}`:''}</p></div><span className="rounded border border-border px-2 py-1 text-[10px] capitalize">{p.visibility}</span><ArrowRight className="size-4 text-text-3"/></Link></li>)}</ul></div>}

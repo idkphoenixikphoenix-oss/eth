@@ -1,89 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
-import { Avatar } from '@/components/eth/avatar'
-import { MEMBERS, type Member } from '@/lib/fixtures'
-import { StatePill } from '@/components/eth/state-pill'
-import { cn } from '@/lib/utils'
-
-export const Route = createFileRoute('/owner/members')({
-  component: OwnerMembers,
-})
-
-const states = ['all', 'active', 'suspended', 'disabled'] as const
-
-function OwnerMembers() {
-  const [q, setQ] = useState('')
-  const [state, setState] = useState<(typeof states)[number]>('all')
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return MEMBERS.filter((m: Member) => (state === 'all' || m.account === state) && (!s || `${m.username} ${m.displayName} ${m.email}`.toLowerCase().includes(s)))
-  }, [q, state])
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold tracking-tight">Members</h1>
-        <p className="mt-0.5 text-sm text-text-2">Accounts, profile state and invitation source.</p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="relative w-full max-w-xs">
-          <span className="sr-only">Search members</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-3" aria-hidden="true" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search username, name or email" className="h-9 w-full rounded-lg border border-border bg-eth-bg-2 pr-3 pl-9 text-sm outline-none placeholder:text-text-3 focus:border-white/20" />
-        </label>
-        <div className="flex rounded-lg border border-border p-0.5 text-xs" role="group" aria-label="Account state">
-          {states.map((s) => (
-            <button key={s} type="button" aria-pressed={state === s} onClick={() => setState(s)} className={cn('rounded-md px-2.5 py-1 capitalize transition-colors', state === s ? 'bg-white/[0.08] text-foreground' : 'text-text-3 hover:text-text-2')}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-border bg-eth-bg-2">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-b border-border text-[11px] text-text-3">
-            <tr>
-              <th className="px-4 py-2.5 font-normal">Member</th>
-              <th className="px-4 py-2.5 font-normal">Email</th>
-              <th className="px-4 py-2.5 font-normal">Joined</th>
-              <th className="px-4 py-2.5 font-normal">Account</th>
-              <th className="px-4 py-2.5 font-normal">Profile</th>
-              <th className="px-4 py-2.5 font-normal">Badges</th>
-              <th className="px-4 py-2.5 font-normal"><span className="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/[0.05]">
-            {rows.map((m) => (
-              <tr key={m.id} className="transition-colors hover:bg-white/[0.02]">
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={m.displayName} accent={m.accent} size="sm" />
-                    <div>
-                      <p className="text-sm">{m.displayName}</p>
-                      <p className="font-mono text-[11px] text-text-3">@{m.username}</p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 font-mono text-xs text-text-2">{m.email}</td>
-                <td className="px-4 py-2.5 text-xs text-text-2">{new Date(m.joined).toLocaleDateString('en', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                <td className="px-4 py-2.5"><StatePill value={m.account} /></td>
-                <td className="px-4 py-2.5"><StatePill value={m.visibility} /></td>
-                <td className="px-4 py-2.5 font-mono text-xs text-text-2">{m.badges.length}</td>
-                <td className="px-4 py-2.5 text-right">
-                  <Link to="/owner/profiles/$id" params={{ id: m.id }} className="rounded-md border border-border px-2.5 py-1 text-xs text-text-2 hover:border-white/15 hover:text-foreground">
-                    Edit
-                  </Link>
-                </td>
-              </tr>
-            ))}
-            {!rows.length && (
-              <tr><td colSpan={7} className="px-4 py-10 text-center text-sm text-text-3">No members match.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
+import { useState } from 'react'
+import { api, jsonBody } from '@/lib/api'
+import { Field } from '@/components/eth/auth-shell'
+export const Route=createFileRoute('/owner/members')({component:Members})
+type User={id:string;email:string;username:string;display_name:string;role:string;account_status:string;created_at:string;profile_visibility:string|null}
+function Members(){const[q,setQ]=useState('');const[rows,setRows]=useState<User[]>([]);const[error,setError]=useState('');const[loading,setLoading]=useState(false);const[credential,setCredential]=useState('')
+ async function load(query=q){setLoading(true);try{setRows((await api<{accounts:User[]}>(`/api/admin/accounts?q=${encodeURIComponent(query)}`)).accounts);setError('')}catch(e){setError(e instanceof Error?e.message:'Could not load accounts.')}finally{setLoading(false)}}
+ const search=async(value:string)=>{setQ(value);await load(value)}
+ async function action(u:User,a:'suspend'|'restore'|'password-reset'|'revoke-sessions'|'role',role?:string){setError('');setCredential('');try{const r=await api<{temporaryPassword?:string}>(`/api/admin/accounts/${encodeURIComponent(u.id)}/${a}`,{method:'POST',body:jsonBody(a==='role'?{role}:{})});if(r.temporaryPassword)setCredential(`${u.email}: ${r.temporaryPassword}`);await load()}catch(e){setError(e instanceof Error?e.message:'Account action failed.')}}
+ return <div className="space-y-5"><header className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold">Members</h1><p className="mt-1 text-sm text-text-2">Manage account state, privileges, credentials, and sessions.</p></div><Link to="/owner/accounts/create" className="rounded-lg bg-foreground px-3 py-2 text-sm text-background">Create account</Link></header><label className="block max-w-lg"><span className="sr-only">Search accounts</span><Field label="Search by email, username, or ID" value={q} onChange={e=>void search(e.target.value)}/></label>{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}{credential&&<div role="status" className="break-all rounded border border-amber-300/30 p-3 text-sm"><b>One-time credential: share securely. It cannot be retrieved after this.</b><p className="mt-2 font-mono">{credential}</p><button onClick={()=>setCredential('')} className="mt-2 underline">Dismiss</button></div>}<div className="overflow-x-auto rounded-xl border border-border"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b border-border text-xs text-text-3"><tr>{['Member','Email','Role','Status','Profile','Created','Actions'].map(x=><th key={x} className="px-3 py-3 font-normal">{x}</th>)}</tr></thead><tbody className="divide-y divide-white/5">{rows.map(u=><tr key={u.id}><td className="px-3 py-3">{u.display_name}<span className="block font-mono text-xs text-text-3">@{u.username}</span></td><td className="px-3 py-3">{u.email}</td><td className="px-3 py-3 capitalize">{u.role}</td><td className="px-3 py-3 capitalize">{u.account_status}</td><td className="px-3 py-3 capitalize">{u.profile_visibility||'none'}</td><td className="px-3 py-3 text-xs">{new Date(u.created_at).toLocaleDateString('en',{timeZone:'UTC'})}</td><td className="space-x-2 px-3 py-3"><button className="underline" onClick={()=>void action(u,'password-reset')}>Reset password</button><button className="underline" onClick={()=>void action(u,'revoke-sessions')}>Revoke sessions</button><button className="underline" onClick={()=>void action(u,u.account_status==='active'?'suspend':'restore')}>{u.account_status==='active'?'Suspend':'Restore'}</button></td></tr>)}{!loading&&!rows.length&&<tr><td colSpan={7} className="p-8 text-center text-text-3">No accounts found. Search above or create an account.</td></tr>}</tbody></table>{loading&&<p role="status" className="p-4 text-xs text-text-3">Loading accounts…</p>}</div></div>}

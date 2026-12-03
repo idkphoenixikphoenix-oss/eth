@@ -354,6 +354,8 @@ export const Route = createFileRoute("/api/owner-settings")({
             action?: string;
             id?: string;
             status?: string;
+            username?: string;
+            amount?: number | string;
           };
           if (body.action === "arcade-grant") {
             const username = String(body.username ?? "").trim().replace(/^@/, "").toLowerCase();

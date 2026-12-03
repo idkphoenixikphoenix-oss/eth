@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/media/$assetId")({
 
         const asset = await database
           .prepare(
-            "SELECT key AS object_key, content_type, category FROM media_assets WHERE id = ? AND category IN ('avatar', 'banner', 'background', 'badge', 'project', 'music') LIMIT 1",
+            "SELECT key AS object_key, content_type, category FROM media_assets WHERE id = ? AND category IN ('avatar', 'banner', 'background', 'badge', 'project', 'music', 'social') LIMIT 1",
           )
           .bind(params.assetId)
           .first<{

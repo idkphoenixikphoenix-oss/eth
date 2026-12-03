@@ -153,6 +153,8 @@ export type Member = {
   category: string;
   joined: string;
   featured?: boolean;
+  usernameSlotLimit?: number;
+  usernameSlots?: { id: string; username: string; isPublic: boolean }[];
   visibility: Visibility;
   links: SocialLink[];
   skills: string[];

@@ -87,6 +87,7 @@ export type ProfileCustomization = {
   discordWidgetTheme?: "dark" | "light";
   discordWidgetHeight?: number;
   fakeStats?: { views?: number; likes?: number; dislikes?: number; followers?: number; comments?: number };
+  fakeComments?: string[];
 };
 
 export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {

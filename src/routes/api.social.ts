@@ -295,7 +295,7 @@ export const Route = createFileRoute('/api/social')({
         if (action === 'rename_group') {
           const conversationId = String(body.conversationId ?? '')
           const title = typeof body.title === 'string' ? body.title.trim().slice(0, 50) : ''
-          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND (SELECT COUNT(*) FROM eth_social_participants p WHERE p.conversation_id = c.id) > 2 LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
+          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND c.title IS NOT NULL LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
           if (!group || (group.created_by !== account.id && group.role !== 'admin')) return json({ error: 'Only group admins can rename this group.' }, 403)
           if (title.length < 2) return json({ error: 'Group names must be at least 2 characters.' }, 400)
           await db.prepare('UPDATE eth_social_conversations SET title = ?, updated_at = ? WHERE id = ?').bind(title, now, conversationId).run()

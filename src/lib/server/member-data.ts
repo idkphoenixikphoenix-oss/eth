@@ -227,9 +227,9 @@ async function hydrate(
           featured: item.featured,
         })),
       stats: {
-        views: viewRows.find((item) => item.profileId === row.id)?.total ?? 0,
-        likes,
-        dislikes,
+        views: Math.max(0, Number((row.customization as Record<string, unknown> | null)?.fakeStats && ((row.customization as Record<string, unknown>).fakeStats as Record<string, unknown>).views ?? viewRows.find((item) => item.profileId === row.id)?.total ?? 0)),
+        likes: Math.max(0, Number(((row.customization as Record<string, unknown> | null)?.fakeStats as Record<string, unknown> | undefined)?.likes ?? likes)),
+        dislikes: Math.max(0, Number(((row.customization as Record<string, unknown> | null)?.fakeStats as Record<string, unknown> | undefined)?.dislikes ?? dislikes)),
       },
       email: "",
       account:

@@ -11,7 +11,7 @@ export const Route = createFileRoute('/owner/profiles/$id')({
   component: Editor,
 })
 
-const tabs = ['General', 'Identity', 'Appearance', 'Content', 'Music', 'Sounds', 'Cursor', 'Effects', 'Entrance'] as const
+const tabs = ['General', 'Stats & slots', 'Identity', 'Appearance', 'Content', 'Music', 'Sounds', 'Cursor', 'Effects', 'Entrance'] as const
 const layouts: { id: ProfileLayout; label: string; hint: string }[] = [
   { id: 'default', label: 'Default', hint: 'Centered identity' },
   { id: 'portfolio', label: 'Portfolio', hint: 'Work up front' },
@@ -128,6 +128,13 @@ function Editor() {
               <fieldset><legend className="mb-1.5 text-xs text-text-2">Visibility</legend><div className="flex flex-wrap gap-1">{visibilities.map((value) => <Choice key={value} active={draft.visibility === value} onClick={() => set('visibility', value)}>{value}</Choice>)}</div></fieldset>
               <fieldset><legend className="mb-1.5 text-xs text-text-2">Account state</legend><div className="flex flex-wrap gap-1">{(['active', 'suspended', 'disabled'] as const).map((value) => <Choice key={value} active={draft.account === value} onClick={() => set('account', value)}>{value}</Choice>)}</div></fieldset>
               <label className="flex items-center justify-between gap-3 text-xs text-text-2">Featured profile<input type="checkbox" checked={draft.featured === true} onChange={(event) => set('featured', event.target.checked)} /></label>
+            </>}
+            {tab === 'Stats & slots' && <>
+              <div className="space-y-1"><h2 className="text-sm font-medium">Display metric overrides</h2><p className="text-[11px] leading-relaxed text-text-3">Cosmetic numbers shown on the profile. These never change real follows, reactions, views, or moderation records.</p></div>
+              {(['views', 'likes', 'dislikes', 'followers', 'comments'] as const).map((key) => <label key={key} className="block"><span className="mb-1.5 block text-xs capitalize text-text-2">{key}</span><input type="number" min="0" max="1000000000" step="1" value={draft.customization?.fakeStats?.[key] ?? 0} onChange={(event) => updateCustomization({ fakeStats: { views: 0, likes: 0, dislikes: 0, followers: 0, comments: 0, ...draft.customization?.fakeStats, [key]: Math.max(0, Math.min(1000000000, Math.floor(Number(event.target.value) || 0))) } })} className="h-9 w-full rounded-lg border border-border bg-background/60 px-3 text-sm tabular-nums outline-none focus:border-white/20" /></label>)}
+              <div className="space-y-1 border-t border-border pt-4"><h2 className="text-sm font-medium">Username slot allowance</h2><p className="text-[11px] leading-relaxed text-text-3">Members start with 3 extra usernames. Raise or lower this member's individual maximum.</p></div>
+              <label className="block"><span className="mb-1.5 block text-xs text-text-2">Maximum claimed usernames</span><input type="number" min="1" max="100" step="1" value={draft.usernameSlotLimit ?? 3} onChange={(event) => set('usernameSlotLimit', Math.max(1, Math.min(100, Math.floor(Number(event.target.value) || 1))))} className="h-9 w-full rounded-lg border border-border bg-background/60 px-3 text-sm tabular-nums outline-none focus:border-white/20" /></label>
+              <p className="text-[10px] text-text-3">Changes apply when you save this profile.</p>
             </>}
             {tab === 'Identity' && <fieldset><legend className="mb-2 text-xs text-text-2">Badges</legend><ul className="space-y-1">{badgeDefinitions.map((badge) => {
               const assigned = draft.badges.includes(badge.id)

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
+import { currentAccount } from "@/lib/server/auth";
 
 type LegacyMediaDatabase = {
   prepare(query: string): {
@@ -20,7 +21,7 @@ type MediaBucket = {
 export const Route = createFileRoute("/api/media/$assetId")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         // Only UUID media IDs are accepted. Object keys are never supplied by the client.
         if (
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/api/media/$assetId")({
 
         const asset = await database
           .prepare(
-            "SELECT key AS object_key, content_type, category FROM media_assets WHERE id = ? AND category IN ('avatar', 'banner', 'background', 'badge', 'project', 'music', 'social') LIMIT 1",
+            "SELECT key AS object_key, content_type, category FROM media_assets WHERE id = ? AND category IN ('avatar', 'banner', 'background', 'badge', 'project', 'music', 'social', 'social_message') LIMIT 1",
           )
           .bind(params.assetId)
           .first<{
@@ -44,6 +45,21 @@ export const Route = createFileRoute("/api/media/$assetId")({
             content_type: string;
             category: string;
           }>();
+
+        if (asset?.category === "social_message") {
+          const account = await currentAccount(request);
+          if (!account) return new Response("Not found", { status: 404 });
+          const access = await database.prepare(
+            `SELECT 1 AS allowed FROM eth_social_messages m
+             JOIN eth_social_participants p ON p.conversation_id = m.conversation_id
+             WHERE m.media_asset_id = ? AND p.account_id = ? AND m.deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM eth_social_blocks b
+                 JOIN eth_social_participants other ON other.account_id = b.blocked_id AND other.conversation_id = m.conversation_id
+                 WHERE b.blocker_id = ?)
+             LIMIT 1`
+          ).bind(params.assetId, account.id, account.id).first<{ allowed: number }>();
+          if (!access) return new Response("Not found", { status: 404 });
+        }
 
         const validImage =
           !!asset &&

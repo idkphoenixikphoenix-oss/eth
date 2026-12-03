@@ -76,9 +76,13 @@ function SocialPage() {
 
   useEffect(() => {
     let active = true
-    loadHome().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load Social.') }).finally(() => { if (active) setLoading(false) })
+    const initial = window.setTimeout(() => {
+      void loadHome()
+        .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load Social.') })
+        .finally(() => { if (active) setLoading(false) })
+    }, 0)
     const timer = window.setInterval(() => { if (active) void loadHome().catch(() => undefined) }, 20000)
-    return () => { active = false; window.clearInterval(timer) }
+    return () => { active = false; window.clearTimeout(initial); window.clearInterval(timer) }
   }, [loadHome])
 
   const loadMessages = useCallback(async (id: string) => {
@@ -257,7 +261,7 @@ function SocialPage() {
         </aside>
       </div>
 
-      {storyIndex !== null && activeStory && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Story viewer"><button onClick={() => setStoryIndex(null)} className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2"><X className="size-5" /></button><button onClick={() => storyStep(-1)} aria-label="Previous story" className="absolute left-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:left-8"><ChevronLeft className="size-6" /></button><div className="relative flex h-[min(82vh,780px)] w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl"><div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{currentStories.map(story => <span key={story.id} className="h-0.5 flex-1 rounded-full bg-white/30"><span className="block h-full rounded-full bg-white" style={{ width: story.id === activeStory.id ? '100%' : '0%' }} /></span>)}</div><div className="relative flex items-center gap-2 px-4 pb-3 pt-7">{avatar(activeStory, 'size-8')}<span className="text-xs font-semibold">{activeStory.displayName}</span><span className="text-[10px] text-white/45">{timeAgo(activeStory.createdAt)}</span></div><img src={mediaUrl(activeStory.mediaAssetId)} alt="Story" className="min-h-0 flex-1 bg-black object-contain" />{activeStory.caption && <p className="p-4 text-sm">{activeStory.caption}</p>}<div className="px-4 pb-4 text-[10px] text-white/35">{activeStory.views} views · expires in {Math.max(1, Math.ceil((activeStory.expiresAt - Date.now()) / 3600000))}h</div></div><button onClick={() => storyStep(1)} aria-label="Next story" className="absolute right-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:right-8"><ChevronRight className="size-6" /></button></div>}
+      {storyIndex !== null && activeStory && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Story viewer"><button onClick={() => setStoryIndex(null)} className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2"><X className="size-5" /></button><button onClick={() => storyStep(-1)} aria-label="Previous story" className="absolute left-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:left-8"><ChevronLeft className="size-6" /></button><div className="relative flex h-[min(82vh,780px)] w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl"><div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{currentStories.map(story => <span key={story.id} className="h-0.5 flex-1 rounded-full bg-white/30"><span className="block h-full rounded-full bg-white" style={{ width: story.id === activeStory.id ? '100%' : '0%' }} /></span>)}</div><div className="relative flex items-center gap-2 px-4 pb-3 pt-7">{avatar(activeStory, 'size-8')}<span className="text-xs font-semibold">{activeStory.displayName}</span><span className="text-[10px] text-white/45">{timeAgo(activeStory.createdAt)}</span></div><img src={mediaUrl(activeStory.mediaAssetId)} alt="Story" className="min-h-0 flex-1 bg-black object-contain" />{activeStory.caption && <p className="p-4 text-sm">{activeStory.caption}</p>}<div className="px-4 pb-4 text-[10px] text-white/35">{activeStory.views} views · 24-hour story</div></div><button onClick={() => storyStep(1)} aria-label="Next story" className="absolute right-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:right-8"><ChevronRight className="size-6" /></button></div>}
     </main>
   )
 }

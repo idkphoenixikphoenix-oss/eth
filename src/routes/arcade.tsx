@@ -50,6 +50,7 @@ function Arcade() {
   const [reels, setReels] = useState(['🍒', '🍋', '🍇'])
   const [crashActive, setCrashActive] = useState(false)
   const [crashValue, setCrashValue] = useState(1)
+  const [crashLimit, setCrashLimit] = useState(4.5)
   const [holdings, setHoldings] = useState<Record<string, number>>({})
   const [marketPrices, setMarketPrices] = useState<Record<string, number>>({})
   const [stake, setStake] = useState(100)
@@ -78,13 +79,16 @@ function Arcade() {
   }, [balance, holdings, ready])
   useEffect(() => {
     if (!crashActive) return
-    const timer = window.setInterval(() => setCrashValue(v => {
-      const next = Number((v + 0.025 + v * 0.012).toFixed(2))
-      if (next >= 3.2 + Math.random() * 3) { window.clearInterval(timer); setCrashActive(false); setNotice('The round crashed. Your demo stake is gone.'); setBalance(b => Math.max(0, b - stake)) }
-      return next
-    }), 100)
+    const timer = window.setInterval(() => setCrashValue(v => Number((v + 0.025 + v * 0.012).toFixed(2))), 100)
     return () => window.clearInterval(timer)
-  }, [crashActive, stake])
+  }, [crashActive])
+  useEffect(() => {
+    if (crashActive && crashValue >= crashLimit) {
+      setCrashActive(false)
+      setNotice('The round crashed. Your demo stake is gone.')
+      setBalance(b => Math.max(0, b - stake))
+    }
+  }, [crashActive, crashValue, crashLimit, stake])
 
   const visibleGames = gameList.filter(item => config.games?.[item.id] !== false)
   const activeGame = visibleGames.find(item => item.id === game) ?? visibleGames[0]
@@ -124,7 +128,7 @@ function Arcade() {
   }
   const startCrash = () => {
     if (stake < 10 || stake > balance) { setNotice('Choose a valid stake first.'); return }
-    setCrashValue(1); setCrashActive(true); setNotice('Multiplier is live. Cash out before the crash.')
+    setCrashValue(1); setCrashLimit(3.2 + Math.random() * 3); setCrashActive(true); setNotice('Multiplier is live. Cash out before the crash.')
   }
   const cashoutCrash = () => {
     if (!crashActive) return
@@ -158,7 +162,7 @@ function Arcade() {
           </div>
         </div>
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200/15 bg-amber-100/[.035] px-4 py-3 text-xs text-amber-100/70"><ShieldCheck className="size-4 shrink-0 text-amber-200" /> Simulation only. Credits and coin prices are fictional, have no cash value, and cannot be purchased or withdrawn.</div>
-        {account && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-300/[.04] p-3"><div className="grid size-9 place-items-center rounded-full bg-violet-300/10 text-lg">{activeBadges[0]?.icon || '🎮'}</div><div className="min-w-0 flex-1"><p className="text-sm font-medium">{account.displayName || account.username}</p><p className="text-[11px] text-white/40">Signed-in member · {activeBadges[0]?.name || 'Arcade Member'} badge unlocked</p></div><span className="rounded-full border border-violet-200/20 px-2.5 py-1 text-[10px] text-violet-100">MEMBER PERK</span></div>}
+        {account && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-300/[.04] p-3"><div className="grid size-9 place-items-center rounded-full bg-violet-300/10 text-lg">{activeBadges[0]?.icon && /^https:\/\//i.test(activeBadges[0].icon) ? <img src={activeBadges[0].icon} alt="Arcade badge" className="size-6 rounded object-contain"/> : (activeBadges[0]?.icon || '🎮')}</div><div className="min-w-0 flex-1"><p className="text-sm font-medium">{account.displayName || account.username}</p><p className="text-[11px] text-white/40">Signed-in member · {activeBadges[0]?.name || 'Arcade Member'} badge unlocked</p></div><span className="rounded-full border border-violet-200/20 px-2.5 py-1 text-[10px] text-violet-100">MEMBER PERK</span></div>}
         <div className="grid gap-6 lg:grid-cols-[245px_minmax(0,1fr)]">
           <aside className="space-y-2">
             <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-white/35">Games & markets</p>

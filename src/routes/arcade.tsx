@@ -38,6 +38,7 @@ function Arcade() {
   const [config, setConfig] = useState<ArcadeConfig>(defaults)
   const [account, setAccount] = useState<Account | null>(null)
   const [balance, setBalance] = useState(10000)
+  const [grantsApplied, setGrantsApplied] = useState(0)
   const [game, setGame] = useState<string>('mines')
   const [notice, setNotice] = useState('Your demo wallet is ready.')
   const [mineMap, setMineMap] = useState<number[]>([])
@@ -63,27 +64,37 @@ function Arcade() {
     }).catch(() => undefined)
     fetch('/api/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => { if (active && data?.account) setAccount(data.account) }).catch(() => undefined)
     let restoredBalance: number | undefined
+    let restoredGrantsApplied = 0
     let restoredHoldings: Record<string, number> | undefined
     try {
       const saved = localStorage.getItem('eth-arcade-v1')
       if (saved) {
-        const data = JSON.parse(saved) as { balance?: number; holdings?: Record<string, number> }
+        const data = JSON.parse(saved) as { balance?: number; grantsApplied?: number; holdings?: Record<string, number> }
         if (typeof data.balance === 'number' && Number.isFinite(data.balance)) restoredBalance = Math.max(0, Math.min(100000000, data.balance))
+        if (typeof data.grantsApplied === 'number' && Number.isFinite(data.grantsApplied)) restoredGrantsApplied = Math.max(0, data.grantsApplied)
         if (data.holdings && typeof data.holdings === 'object') restoredHoldings = data.holdings
       }
     } catch { /* private browsing may disable storage */ }
     queueMicrotask(() => {
       if (!active) return
       if (restoredBalance !== undefined) setBalance(restoredBalance)
+      setGrantsApplied(restoredGrantsApplied)
       if (restoredHoldings) setHoldings(restoredHoldings)
       setReady(true)
     })
+    fetch('/api/arcade-wallet', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+      if (!active || typeof data?.totalGranted !== 'number') return
+      const total = Math.max(0, Math.floor(data.totalGranted))
+      const delta = Math.max(0, total - restoredGrantsApplied)
+      if (delta > 0) setBalance(current => Math.min(100000000, current + delta))
+      setGrantsApplied(total)
+    }).catch(() => undefined)
     return () => { active = false }
   }, [])
   useEffect(() => {
     if (!ready) return
-    try { localStorage.setItem('eth-arcade-v1', JSON.stringify({ balance, holdings })) } catch { /* play session still works without storage */ }
-  }, [balance, holdings, ready])
+    try { localStorage.setItem('eth-arcade-v1', JSON.stringify({ balance, holdings, grantsApplied })) } catch { /* play session still works without storage */ }
+  }, [balance, holdings, grantsApplied, ready])
   useEffect(() => {
     if (!crashActive) return
     const timer = window.setTimeout(() => {

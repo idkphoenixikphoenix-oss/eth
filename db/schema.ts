@@ -35,6 +35,7 @@ export const profiles = sqliteTable('eth_profiles', {
   skills: jsonArray('skills'),
   badges: jsonArray('badges'),
   featured: integer({ mode: 'boolean' }).notNull().default(false),
+  usernameSlotLimit: integer('username_slot_limit').notNull().default(3),
   customization: jsonObject('customization'),
   musicEnabled: integer('music_enabled', { mode: 'boolean' }).notNull().default(false),
   musicUrl: text('music_url'),
@@ -46,6 +47,18 @@ export const profiles = sqliteTable('eth_profiles', {
 }, (t) => [
   uniqueIndex('eth_profiles_username_lower_idx').on(sql`lower(${t.username})`),
   index('eth_profiles_listing_idx').on(t.visibility, t.accountState, t.joinedAt),
+])
+
+export const usernameSlots = sqliteTable('eth_username_slots', {
+  id: id(),
+  profileId: text('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  username: text().notNull(),
+  usernameLower: text('username_lower').notNull(),
+  isPublic: integer('is_public', { mode: 'boolean' }).notNull().default(false),
+  createdAt: createdAt('created_at'),
+}, (t) => [
+  uniqueIndex('eth_username_slots_username_lower_idx').on(t.usernameLower),
+  index('eth_username_slots_profile_idx').on(t.profileId, t.createdAt),
 ])
 
 export const socialLinks = sqliteTable('eth_social_links', {

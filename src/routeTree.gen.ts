@@ -50,6 +50,7 @@ import { Route as ApiCommunityNotificationsRouteImport } from './routes/api.comm
 import { Route as ApiMediaAssetIdRouteImport } from './routes/api.media.$assetId'
 import { Route as ApiMemberMediaRouteImport } from './routes/api.member.media'
 import { Route as ApiMemberProfileRouteImport } from './routes/api.member.profile'
+import { Route as ApiMemberUsernamesRouteImport } from './routes/api.member.usernames'
 import { Route as ApiMusicAssetIdRouteImport } from './routes/api.music.$assetId'
 import { Route as ApiProfilesUsernameRouteImport } from './routes/api.profiles.$username'
 import { Route as OwnerProfilesIndexRouteImport } from './routes/owner/profiles/index'
@@ -262,6 +263,11 @@ const ApiMemberProfileRoute = ApiMemberProfileRouteImport.update({
   path: '/api/member/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMemberUsernamesRoute = ApiMemberUsernamesRouteImport.update({
+  id: '/api/member/usernames',
+  path: '/api/member/usernames',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMusicAssetIdRoute = ApiMusicAssetIdRouteImport.update({
   id: '/$assetId',
   path: '/$assetId',
@@ -330,6 +336,8 @@ export interface FileRoutesByFullPath {
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
   '/api/member/media': typeof ApiMemberMediaRoute
   '/api/member/profile': typeof ApiMemberProfileRoute
+  '/api/member/usernames': typeof ApiMemberUsernamesRoute
+  '/api/member/usernames': typeof ApiMemberUsernamesRoute
   '/api/music/$assetId': typeof ApiMusicAssetIdRoute
   '/api/profiles/$username': typeof ApiProfilesUsernameRoute
   '/owner/profiles/$id': typeof OwnerProfilesIdRoute
@@ -1018,6 +1026,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMediaAssetIdRoute: ApiMediaAssetIdRoute,
   ApiMemberMediaRoute: ApiMemberMediaRoute,
   ApiMemberProfileRoute: ApiMemberProfileRoute,
+  ApiMemberUsernamesRoute: ApiMemberUsernamesRoute,
   ApiProfilesUsernameRoute: ApiProfilesUsernameRoute,
 }
 export const routeTree = rootRouteImport

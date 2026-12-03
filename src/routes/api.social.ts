@@ -111,7 +111,7 @@ export const Route = createFileRoute('/api/social')({
               ORDER BY p.created_at DESC LIMIT 60
             `).bind(account.id, account.id, account.id).all<Record<string, unknown>>(),
             db.prepare(`
-              SELECT c.id AS conversationId, c.title, c.avatar_asset_id AS groupAvatarAssetId,
+              SELECT c.id AS conversationId, c.title, c.title IS NOT NULL AS isGroup, c.avatar_asset_id AS groupAvatarAssetId,
                      (SELECT COUNT(*) FROM eth_social_participants cp WHERE cp.conversation_id = c.id) AS participantCount,
                      c.updated_at AS updatedAt, other.id AS accountId,
                      COALESCE(ep.username, '') AS username,
@@ -160,7 +160,7 @@ export const Route = createFileRoute('/api/social')({
           const participant = await db.prepare('SELECT 1 AS found FROM eth_social_participants WHERE conversation_id = ? AND account_id = ? AND archived_at IS NULL').bind(conversationId, account.id).first<{ found: number }>()
           if (!participant) return json({ error: 'Conversation not found.' }, 404)
           const conversationInfo = await db.prepare(`
-            SELECT c.title, c.description, c.avatar_asset_id AS avatarAssetId,
+            SELECT c.title, c.title IS NOT NULL AS isGroup, c.description, c.avatar_asset_id AS avatarAssetId,
                    (SELECT COUNT(*) FROM eth_social_participants cp WHERE cp.conversation_id = c.id) AS participantCount,
                    mine.role, mine.muted_until AS mutedUntil
             FROM eth_social_conversations c
@@ -187,12 +187,13 @@ export const Route = createFileRoute('/api/social')({
             SELECT m.id, m.body, m.media_asset_id AS mediaAssetId, m.created_at AS createdAt,
                    m.sender_id AS senderId, ep.username AS senderUsername,
                    ep.display_name AS senderDisplayName, ep.avatar_url AS senderAvatarUrl,
-                   m.sender_id = ? AS mine, m.edited_at AS editedAt
+                   m.sender_id = ? AS mine, m.edited_at AS editedAt,
+                   (SELECT mr.reaction FROM eth_social_message_reactions mr WHERE mr.message_id = m.id AND mr.account_id = ?) AS myReaction
             FROM eth_social_messages m JOIN accounts a ON a.id = m.sender_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
             WHERE m.conversation_id = ? AND m.deleted_at IS NULL
             ORDER BY m.created_at DESC LIMIT 100
-          `).bind(account.id, conversationId).all<Record<string, unknown>>()
+          `).bind(account.id, account.id, conversationId).all<Record<string, unknown>>()
           await db.prepare('UPDATE eth_social_participants SET last_read_at = ?, typing_until = NULL WHERE conversation_id = ? AND account_id = ?').bind(now, conversationId, account.id).run()
           return json({ conversationId, conversation: conversationInfo, participants: participants.results ?? [], messages: (messages.results ?? []).reverse() })
         }
@@ -230,7 +231,7 @@ export const Route = createFileRoute('/api/social')({
           const title = typeof body.title === 'string' ? body.title.trim().slice(0, 50) : ''
           const rawMembers = Array.isArray(body.usernames) ? body.usernames : []
           const usernames = [...new Set(rawMembers.map(value => String(value).trim().replace(/^@/, '').toLowerCase()).filter(value => /^[a-z0-9_]{2,20}$/.test(value)))].slice(0, 19)
-          if (title.length < 2 || usernames.length < 1) return json({ error: 'Add a group name and at least one other member.' }, 400)
+          if (title.length < 2 || usernames.length < 2) return json({ error: 'Add a group name and at least two other members.' }, 400)
           const members = await db.prepare(`
             SELECT a.id, ep.username FROM accounts a
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
@@ -241,6 +242,7 @@ export const Route = createFileRoute('/api/social')({
           const found = members.results ?? []
           if (found.length !== usernames.length) return json({ error: 'One or more usernames could not be found or cannot receive messages.' }, 404)
           for (const member of found) if (member.id === account.id || await isBlocked(account.id, member.id)) return json({ error: 'One of those members is unavailable.' }, 403)
+          for (let i = 0; i < found.length; i++) for (let j = i + 1; j < found.length; j++) if (await isBlocked(found[i].id, found[j].id)) return json({ error: 'Those members cannot be placed in the same group.' }, 403)
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_conversations (id, created_by, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(id, account.id, title, now, now).run()
           await db.batch([
@@ -280,7 +282,7 @@ export const Route = createFileRoute('/api/social')({
         if (action === 'add_group_member') {
           const conversationId = String(body.conversationId ?? '')
           const username = String(body.username ?? '').trim().replace(/^@/, '').toLowerCase()
-          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND (SELECT COUNT(*) FROM eth_social_participants p WHERE p.conversation_id = c.id) > 2 LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
+          const group = await db.prepare(`SELECT c.created_by, mine.role FROM eth_social_conversations c JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ? WHERE c.id = ? AND c.title IS NOT NULL LIMIT 1`).bind(account.id, conversationId).first<{ created_by: string; role: string }>()
           if (!group || (group.created_by !== account.id && group.role !== 'admin')) return json({ error: 'Only group admins can add members.' }, 403)
           const target = await db.prepare(`SELECT a.id FROM accounts a JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id WHERE lower(ep.username) = ? AND a.account_status = 'active' AND ep.account_state = 'active' AND ep.visibility IN ('public','unlisted') LIMIT 1`).bind(username).first<{ id: string }>()
           if (!target || target.id === account.id || await isBlocked(account.id, target.id) || await isBlockedAnyInGroup(target.id, conversationId)) return json({ error: 'Member not found or unavailable.' }, 404)

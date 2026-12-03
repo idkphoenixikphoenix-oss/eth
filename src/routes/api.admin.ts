@@ -252,7 +252,7 @@ export const Route = createFileRoute('/api/admin')({
                   const value = Number(raw[key])
                   return Number.isFinite(value) ? Math.max(0, Math.min(1_000_000_000, Math.floor(value))) : null
                 }
-                return { views: safe('views'), likes: safe('likes'), dislikes: safe('dislikes'), followers: safe('followers'), comments: safe('comments') }
+                return { views: safe('views'), likes: safe('likes'), dislikes: safe('dislikes'), followers: safe('followers') }
               })(),
               fakeComments: Array.isArray(rawCustomization.fakeComments) ? rawCustomization.fakeComments.slice(0, 50).map((item) => String(item).trim().slice(0, 500)).filter(Boolean) : [],
             }

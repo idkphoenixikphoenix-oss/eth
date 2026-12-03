@@ -210,6 +210,14 @@ export const accounts = sqliteTable('accounts', {
   discordId: text('discord_id'),
 }, (t) => [uniqueIndex('accounts_email_unique').on(t.email), uniqueIndex('accounts_username_unique').on(t.username), uniqueIndex('accounts_username_lower_idx').on(sql`lower(${t.username})`)])
 
+export const arcadeGrants = sqliteTable('eth_arcade_grants', {
+  id: text().primaryKey(),
+  accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  amount: integer().notNull(),
+  grantedBy: text('granted_by').notNull(),
+  createdAt: createdAt(),
+}, (t) => [index('eth_arcade_grants_account_created_idx').on(t.accountId, t.createdAt)])
+
 export const profileComments = sqliteTable('eth_profile_comments', {
   id: text().primaryKey(),
   profileId: text('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, MoreHorizontal, Plus, Send, ShieldBan, Smile, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Camera, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, MoreHorizontal, Plus, Send, ShieldBan, Sparkles, X } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 
 export const Route = createFileRoute('/social')({ head: () => ({ meta: [{ title: 'Social · ETH' }] }), component: SocialPage })
@@ -181,7 +181,6 @@ function SocialPage() {
 
   const activeStory = storyIndex === null ? null : storiesByPerson[storyIndex]?.[0]
   const currentStories = storyIndex === null ? [] : storiesByPerson[storyIndex] ?? []
-  const activeStoryIndex = activeStory ? currentStories.findIndex(item => item.id === activeStory.id) : -1
   const storyStep = (direction: number) => {
     if (storyIndex === null) return
     const next = storyIndex + direction

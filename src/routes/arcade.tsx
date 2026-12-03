@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Activity, ArrowDownRight, ArrowUpRight, Coins, Dice5, Gem, LockKeyhole, Pickaxe, RefreshCw, ShieldCheck, Sparkles, Spade, TrendingUp, Wallet, Zap } from 'lucide-react'
+import { Activity, ArrowDownRight, ArrowUpRight, Coins, Dice5, LockKeyhole, Pickaxe, RefreshCw, ShieldCheck, Sparkles, Spade, TrendingUp, Wallet, Zap } from 'lucide-react'
 
 export const Route = createFileRoute('/arcade')({ component: Arcade })
 

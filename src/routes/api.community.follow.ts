@@ -60,7 +60,7 @@ export const Route = createFileRoute('/api/community/follow')({
             const settings = typeof target.customization === 'string' ? JSON.parse(target.customization) as { fakeStats?: { followers?: number } } : {}
             const value = settings.fakeStats?.followers
             if (value !== undefined && value !== null) fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(value) || 0)))
-          } catch { fakeFollowers = 0 }
+          } catch { fakeFollowers = null }
           return json({ followers: fakeFollowers ?? (count?.total ?? 0), following, authenticated: !!account })
         } catch (error) {
           console.error('Follow status failed:', error)

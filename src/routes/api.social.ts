@@ -267,10 +267,13 @@ export const Route = createFileRoute('/api/social')({
             SELECT c.id FROM eth_social_conversations c
             JOIN eth_social_participants a ON a.conversation_id = c.id AND a.account_id = ?
             JOIN eth_social_participants b ON b.conversation_id = c.id AND b.account_id = ?
-            WHERE (SELECT COUNT(*) FROM eth_social_participants x WHERE x.conversation_id = c.id) = 2
+            WHERE c.title IS NULL AND (SELECT COUNT(*) FROM eth_social_participants x WHERE x.conversation_id = c.id) = 2
             LIMIT 1
           `).bind(account.id, target.id).first<{ id: string }>()
-          if (existing) return json({ ok: true, conversationId: existing.id })
+          if (existing) {
+            await db.prepare('UPDATE eth_social_participants SET archived_at = NULL WHERE conversation_id = ? AND account_id = ?').bind(existing.id, account.id).run()
+            return json({ ok: true, conversationId: existing.id })
+          }
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_conversations (id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, account.id, now, now).run()
           await db.batch([

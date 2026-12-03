@@ -21,7 +21,7 @@ export const Route = createFileRoute('/api/member/usernames')({
         const account = await currentAccount(request)
         if (!account) return json({ error: 'Sign in to manage username slots.' }, 401)
         const db = database()
-        const profile = await db.prepare('SELECT id, username, username_slot_limit FROM eth_profiles WHERE account_id = ? LIMIT 1').bind(account.id).first<{ id: string; username: string; username_slot_limit: number }>()
+        const profile = await db.prepare('SELECT ep.id, ep.username, ep.username_slot_limit FROM profiles p INNER JOIN eth_profiles ep ON ep.id = p.id WHERE p.account_id = ? LIMIT 1').bind(account.id).first<{ id: string; username: string; username_slot_limit: number }>()
         if (!profile) return json({ error: 'No profile is linked to this account.' }, 404)
         const rows = await db.prepare('SELECT id, username, is_public, created_at FROM eth_username_slots WHERE profile_id = ? ORDER BY created_at ASC').bind(profile.id).all<{ id: string; username: string; is_public: number; created_at: number }>()
         return json({ slots: rows.results ?? [], limit: Math.max(1, Math.min(100, profile.username_slot_limit || 3)), primaryUsername: profile.username })
@@ -37,7 +37,7 @@ export const Route = createFileRoute('/api/member/usernames')({
         if (!account) return json({ error: 'Sign in to manage username slots.' }, 401)
         const body = await request.json() as { action?: string; username?: string; id?: string; isPublic?: boolean }
         const db = database()
-        const profile = await db.prepare('SELECT id, username, username_slot_limit FROM eth_profiles WHERE account_id = ? LIMIT 1').bind(account.id).first<{ id: string; username: string; username_slot_limit: number }>()
+        const profile = await db.prepare('SELECT ep.id, ep.username, ep.username_slot_limit FROM profiles p INNER JOIN eth_profiles ep ON ep.id = p.id WHERE p.account_id = ? LIMIT 1').bind(account.id).first<{ id: string; username: string; username_slot_limit: number }>()
         if (!profile) return json({ error: 'No profile is linked to this account.' }, 404)
         if (body.action === 'claim') {
           const username = String(body.username ?? '').trim().replace(/^@/, '').toLowerCase()

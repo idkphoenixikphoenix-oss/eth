@@ -25,7 +25,8 @@ function Main({ visible }: { visible: boolean }) {
   const [members, setMembers] = useState<Member[]>([])
   const roster = members.filter((member) => member.featured).slice(0, 5)
   const rosterRef = useRef<HTMLElement>(null)
-  const [arcadeNav, setArcadeNav] = useState({ enabled: true, label: 'Arcade' })\n  const [homepage, setHomepage] = useState<HomepageSettings>({ eyebrow: 'ETH', headline: 'A private network.', description: 'Invite-only profiles and projects.', primaryLabel: 'Discover', primaryUrl: '/discover', showCommunityStats: true, showFeaturedMembers: true })
+  const [arcadeNav, setArcadeNav] = useState({ enabled: true, label: 'Arcade' })
+  const [homepage, setHomepage] = useState<HomepageSettings>({ eyebrow: 'ETH', headline: 'A private network.', description: 'Invite-only profiles and projects.', primaryLabel: 'Discover', primaryUrl: '/discover', showCommunityStats: true, showFeaturedMembers: true })
   useEffect(() => {
     let active = true
     fetch('/api/members', { cache: 'no-store' }).then((response) => { if (!response.ok) throw new Error('Could not load the community'); return response.json() as Promise<{ members?: Member[]; settings?: { homepage?: HomepageSettings; arcade?: { enabled?: boolean; tabLabel?: string } } }> }).then((data) => { if (active) { setMembers(data.members ?? []); if (data.settings?.homepage) setHomepage((current) => ({ ...current, ...data.settings!.homepage })); if (data.settings?.arcade) setArcadeNav({ enabled: data.settings.arcade.enabled !== false, label: data.settings.arcade.tabLabel || 'Arcade' }) } }).catch(() => {})

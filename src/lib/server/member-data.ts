@@ -74,11 +74,20 @@ export async function getAdminProfileById(id: string): Promise<Member | null> {
 export async function getPublicProfile(
   username: string,
 ): Promise<Member | null> {
-  const rows = await db
+  let rows = await db
     .select()
     .from(profiles)
     .where(sql`lower(${profiles.username}) = ${username.toLowerCase()}`)
     .limit(1);
+  if (!rows[0]) {
+    const [alias] = await db.select({ profileId: usernameSlots.profileId })
+      .from(usernameSlots)
+      .where(eq(usernameSlots.usernameLower, username.toLowerCase()))
+      .limit(1);
+    if (alias) {
+      rows = await db.select().from(profiles).where(eq(profiles.id, alias.profileId)).limit(1);
+    }
+  }
   const row = rows[0];
   if (
     !row ||

@@ -206,6 +206,9 @@ export const Route = createFileRoute('/api/member/profile')({
           const rawCustomization = profile.customization && typeof profile.customization === 'object'
             ? profile.customization as Record<string, unknown>
             : {}
+          const storedSettings = await database().prepare('SELECT customization FROM eth_profiles WHERE id = ?').bind(profileId).first<{ customization: string | null }>()
+          let ownerSettings: Record<string, unknown> = {}
+          try { ownerSettings = storedSettings?.customization ? JSON.parse(storedSettings.customization) as Record<string, unknown> : {} } catch { ownerSettings = {} }
           const customization = {
             clickSound: ['off', 'soft', 'click', 'pop', 'retro'].includes(String(rawCustomization.clickSound))
               ? String(rawCustomization.clickSound) : 'off',
@@ -219,6 +222,8 @@ export const Route = createFileRoute('/api/member/profile')({
               ? String(rawCustomization.effect) : 'none',
             entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance))
               ? String(rawCustomization.entrance) : 'fade',
+            ...(ownerSettings.fakeStats ? { fakeStats: ownerSettings.fakeStats } : {}),
+            ...(ownerSettings.fakeComments ? { fakeComments: ownerSettings.fakeComments } : {}),
             discordServerId: /^[0-9]{17,20}$/.test(String(rawCustomization.discordServerId ?? ''))
               ? String(rawCustomization.discordServerId) : '',
             discordWidgetEnabled: rawCustomization.discordWidgetEnabled === true,

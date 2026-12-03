@@ -134,8 +134,7 @@ function SocialPage() {
     } catch (cause) { showError(cause) } finally { setBusy(false) }
   }
   const createGroup = async () => {
-    const usernames = groupMembers.split(/[,
- ]+/).map(value => value.trim()).filter(Boolean)
+    const usernames = groupMembers.split(/[,\s]+/).map(value => value.trim()).filter(Boolean)
     if (busy || groupTitle.trim().length < 2 || usernames.length < 2) { setNotice('Give the group a name and add at least two usernames.'); return }
     setBusy(true); setNotice('')
     try {

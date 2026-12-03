@@ -161,6 +161,8 @@ async function hydrate(
   const musicEnabled = integrations.musicEnabled !== false;
 
   return rows.map((row) => {
+    const customization = row.customization && typeof row.customization === 'object' ? row.customization as Record<string, unknown> : {}
+    const fakeStats = customization.fakeStats && typeof customization.fakeStats === 'object' ? customization.fakeStats as Record<string, unknown> : {}
     const discord = discordRows.find((item) => item.profileId === row.id);
     const presenceTime =
       discord?.presenceUpdatedAt instanceof Date
@@ -227,9 +229,9 @@ async function hydrate(
           featured: item.featured,
         })),
       stats: {
-        views: Math.max(0, Number((row.customization as Record<string, unknown> | null)?.fakeStats && ((row.customization as Record<string, unknown>).fakeStats as Record<string, unknown>).views ?? viewRows.find((item) => item.profileId === row.id)?.total ?? 0)),
-        likes: Math.max(0, Number(((row.customization as Record<string, unknown> | null)?.fakeStats as Record<string, unknown> | undefined)?.likes ?? likes)),
-        dislikes: Math.max(0, Number(((row.customization as Record<string, unknown> | null)?.fakeStats as Record<string, unknown> | undefined)?.dislikes ?? dislikes)),
+        views: Math.max(0, Number(fakeStats.views ?? viewRows.find((item) => item.profileId === row.id)?.total ?? 0)),
+        likes: Math.max(0, Number(fakeStats.likes ?? likes)),
+        dislikes: Math.max(0, Number(fakeStats.dislikes ?? dislikes)),
       },
       email: "",
       account:
@@ -263,10 +265,9 @@ async function hydrate(
             },
           }
         : {}),
-      customization:
-        row.customization && typeof row.customization === "object"
-          ? (row.customization as Partial<ProfileCustomization>)
-          : undefined,
+      customization: row.customization && typeof row.customization === "object"
+        ? (row.customization as Partial<ProfileCustomization>)
+        : undefined,
       music: {
         enabled: musicEnabled && row.musicEnabled,
         src: safeAssetUrl(row.musicUrl) ?? null,

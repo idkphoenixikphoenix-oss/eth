@@ -9,7 +9,7 @@ type Statement = {
   all<T>(): Promise<{ results?: T[] }>
   run(): Promise<unknown>
 }
-type Database = { prepare(query: string): Statement }
+type Database = { prepare(query: string): Statement; batch(statements: Statement[]): Promise<unknown[]> }
 function database() {
   const db = (env as unknown as { DB?: Database }).DB
   if (!db) throw new Error('Database is not configured.')

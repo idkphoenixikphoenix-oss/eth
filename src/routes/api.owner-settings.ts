@@ -34,6 +34,7 @@ const allowedKeys = new Set([
   "reactions",
   "integrations",
   "settings",
+  "arcade",
 ]);
 
 export const Route = createFileRoute("/api/owner-settings")({

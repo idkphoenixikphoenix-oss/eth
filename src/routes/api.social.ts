@@ -27,12 +27,12 @@ async function memberForAccount(accountId: string) {
     LIMIT 1
   `).bind(accountId).first<MemberRow>()
 }
-async function ownedSocialMedia(accountId: string, assetId: string | null) {
+async function ownedSocialMedia(accountId: string, assetId: string | null, category = 'social') {
   if (!assetId) return true
   if (!/^[0-9a-f-]{36}$/i.test(assetId)) return false
   const asset = await database().prepare(
-    "SELECT id FROM media_assets WHERE id = ? AND owner_account_id = ? AND category = 'social' AND content_type LIKE 'image/%' LIMIT 1"
-  ).bind(assetId, accountId).first<{ id: string }>()
+    "SELECT id FROM media_assets WHERE id = ? AND owner_account_id = ? AND category = ? AND content_type LIKE 'image/%' LIMIT 1"
+  ).bind(assetId, accountId, category).first<{ id: string }>()
   return !!asset
 }
 async function isBlocked(first: string, second: string) {
@@ -201,7 +201,7 @@ export const Route = createFileRoute('/api/social')({
           const mediaId = typeof body.mediaAssetId === 'string' ? body.mediaAssetId : null
           if (!/^[0-9a-f-]{36}$/i.test(conversationId) || (!text && !mediaId) || text.length > 2000)
             return json({ error: 'Write a message or attach an image. Messages are limited to 2,000 characters.' }, 400)
-          if (mediaId && !(await ownedSocialMedia(account.id, mediaId))) return json({ error: 'That image is not available.' }, 400)
+          if (mediaId && !(await ownedSocialMedia(account.id, mediaId, 'social_message'))) return json({ error: 'That image is not available.' }, 400)
           const other = await db.prepare('SELECT account_id FROM eth_social_participants WHERE conversation_id = ? AND account_id <> ? LIMIT 1').bind(conversationId, account.id).first<{ account_id: string }>()
           const mine = await db.prepare('SELECT 1 AS found FROM eth_social_participants WHERE conversation_id = ? AND account_id = ? AND archived_at IS NULL').bind(conversationId, account.id).first<{ found: number }>()
           if (!other || !mine || await isBlocked(account.id, other.account_id)) return json({ error: 'Conversation not found.' }, 404)

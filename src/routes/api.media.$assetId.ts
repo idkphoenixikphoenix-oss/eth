@@ -54,9 +54,10 @@ export const Route = createFileRoute("/api/media/$assetId")({
              JOIN eth_social_participants p ON p.conversation_id = m.conversation_id
              WHERE m.media_asset_id = ? AND p.account_id = ? AND m.deleted_at IS NULL
                AND NOT EXISTS (SELECT 1 FROM eth_social_blocks b
-                 JOIN eth_social_participants other ON other.account_id = b.blocked_id AND other.conversation_id = m.conversation_id
-                 WHERE (b.blocker_id = ? AND b.blocked_id = other.account_id)
-                    OR (b.blocker_id = other.account_id AND b.blocked_id = ?))
+                 WHERE (b.blocker_id = ? AND b.blocked_id IN
+                   (SELECT account_id FROM eth_social_participants WHERE conversation_id = m.conversation_id))
+                    OR (b.blocked_id = ? AND b.blocker_id IN
+                   (SELECT account_id FROM eth_social_participants WHERE conversation_id = m.conversation_id)))
              LIMIT 1`
           ).bind(params.assetId, account.id, account.id, account.id).first<{ allowed: number }>();
           if (!access) return new Response("Not found", { status: 404 });

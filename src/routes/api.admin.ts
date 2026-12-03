@@ -248,8 +248,9 @@ export const Route = createFileRoute('/api/admin')({
               fakeStats: (() => {
                 const raw = rawCustomization.fakeStats && typeof rawCustomization.fakeStats === 'object' ? rawCustomization.fakeStats as Record<string, unknown> : {}
                 const safe = (key: string) => {
-                  const value = Number(raw[key] ?? 0)
-                  return Number.isFinite(value) ? Math.max(0, Math.min(1_000_000_000, Math.floor(value))) : 0
+                  if (raw[key] === undefined || raw[key] === null || raw[key] === '') return null
+                  const value = Number(raw[key])
+                  return Number.isFinite(value) ? Math.max(0, Math.min(1_000_000_000, Math.floor(value))) : null
                 }
                 return { views: safe('views'), likes: safe('likes'), dislikes: safe('dislikes'), followers: safe('followers'), comments: safe('comments') }
               })(),

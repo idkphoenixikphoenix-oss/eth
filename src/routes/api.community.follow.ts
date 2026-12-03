@@ -55,12 +55,13 @@ export const Route = createFileRoute('/api/community/follow')({
             following = !!row
           }
 
-          let fakeFollowers = 0
+          let fakeFollowers: number | null = null
           try {
             const settings = typeof target.customization === 'string' ? JSON.parse(target.customization) as { fakeStats?: { followers?: number } } : {}
-            fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(settings.fakeStats?.followers ?? 0))))
+            const value = settings.fakeStats?.followers
+            if (value !== undefined && value !== null) fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(value) || 0)))
           } catch { fakeFollowers = 0 }
-          return json({ followers: Math.max(count?.total ?? 0, fakeFollowers), following, authenticated: !!account })
+          return json({ followers: fakeFollowers ?? (count?.total ?? 0), following, authenticated: !!account })
         } catch (error) {
           console.error('Follow status failed:', error)
           return json({ error: 'Could not load follow status.' }, 500)
@@ -115,13 +116,14 @@ export const Route = createFileRoute('/api/community/follow')({
             'SELECT COUNT(*) AS total FROM eth_profile_follows WHERE profile_id = ?',
           ).bind(target.id).first<{ total: number }>()
 
-          let fakeFollowers = 0
+          let fakeFollowers: number | null = null
           try {
             const current = await db.prepare('SELECT customization FROM eth_profiles WHERE id = ?').bind(target.id).first<{ customization: string | null }>()
             const settings = current?.customization ? JSON.parse(current.customization) as { fakeStats?: { followers?: number } } : {}
-            fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(settings.fakeStats?.followers ?? 0))))
+            const value = settings.fakeStats?.followers
+            if (value !== undefined && value !== null) fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(value) || 0)))
           } catch { fakeFollowers = 0 }
-          return json({ ok: true, following: action === 'follow', followers: Math.max(count?.total ?? 0, fakeFollowers) })
+          return json({ ok: true, following: action === 'follow', followers: fakeFollowers ?? (count?.total ?? 0) })
         } catch (error) {
           console.error('Follow update failed:', error)
           return json({ error: 'Could not update follow.' }, 500)

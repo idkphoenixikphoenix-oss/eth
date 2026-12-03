@@ -337,8 +337,6 @@ export interface FileRoutesByFullPath {
   '/api/member/media': typeof ApiMemberMediaRoute
   '/api/member/profile': typeof ApiMemberProfileRoute
   '/api/member/usernames': typeof ApiMemberUsernamesRoute
-  '/api/member/usernames': typeof ApiMemberUsernamesRoute
-  '/api/member/usernames': typeof ApiMemberUsernamesRoute
   '/api/music/$assetId': typeof ApiMusicAssetIdRoute
   '/api/profiles/$username': typeof ApiProfilesUsernameRoute
   '/owner/profiles/$id': typeof OwnerProfilesIdRoute
@@ -436,6 +434,7 @@ export interface FileRoutesById {
   '/api/media/$assetId': typeof ApiMediaAssetIdRoute
   '/api/member/media': typeof ApiMemberMediaRoute
   '/api/member/profile': typeof ApiMemberProfileRoute
+  '/api/member/usernames': typeof ApiMemberUsernamesRoute
   '/api/music/$assetId': typeof ApiMusicAssetIdRoute
   '/api/profiles/$username': typeof ApiProfilesUsernameRoute
   '/owner/profiles/$id': typeof OwnerProfilesIdRoute

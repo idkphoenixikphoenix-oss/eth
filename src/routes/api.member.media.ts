@@ -180,6 +180,7 @@ export const Route = createFileRoute("/api/member/media")({
               "badge",
               "project",
               "music",
+              "social",
             ].includes(category)
           ) {
             return json({ error: "Unsupported image category." }, 400);

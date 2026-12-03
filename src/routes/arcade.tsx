@@ -62,15 +62,22 @@ function Arcade() {
       if (active && data?.settings?.arcade) setConfig({ ...defaults, ...data.settings.arcade, games: { ...defaults.games, ...data.settings.arcade.games }, gameTitles: { ...data.settings.arcade.gameTitles }, badges: Array.isArray(data.settings.arcade.badges) ? data.settings.arcade.badges : defaults.badges })
     }).catch(() => undefined)
     fetch('/api/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => { if (active && data?.account) setAccount(data.account) }).catch(() => undefined)
+    let restoredBalance: number | undefined
+    let restoredHoldings: Record<string, number> | undefined
     try {
       const saved = localStorage.getItem('eth-arcade-v1')
       if (saved) {
         const data = JSON.parse(saved) as { balance?: number; holdings?: Record<string, number> }
-        if (typeof data.balance === 'number' && Number.isFinite(data.balance)) setBalance(Math.max(0, Math.min(100000000, data.balance)))
-        if (data.holdings && typeof data.holdings === 'object') setHoldings(data.holdings)
+        if (typeof data.balance === 'number' && Number.isFinite(data.balance)) restoredBalance = Math.max(0, Math.min(100000000, data.balance))
+        if (data.holdings && typeof data.holdings === 'object') restoredHoldings = data.holdings
       }
     } catch { /* private browsing may disable storage */ }
-    setReady(true)
+    queueMicrotask(() => {
+      if (!active) return
+      if (restoredBalance !== undefined) setBalance(restoredBalance)
+      if (restoredHoldings) setHoldings(restoredHoldings)
+      setReady(true)
+    })
     return () => { active = false }
   }, [])
   useEffect(() => {
@@ -79,15 +86,16 @@ function Arcade() {
   }, [balance, holdings, ready])
   useEffect(() => {
     if (!crashActive) return
-    const timer = window.setInterval(() => setCrashValue(v => Number((v + 0.025 + v * 0.012).toFixed(2))), 100)
-    return () => window.clearInterval(timer)
-  }, [crashActive])
-  useEffect(() => {
-    if (crashActive && crashValue >= crashLimit) {
-      setCrashActive(false)
-      setNotice('The round crashed. Your demo stake is gone.')
-      setBalance(b => Math.max(0, b - stake))
-    }
+    const timer = window.setTimeout(() => {
+      const next = Number((crashValue + 0.025 + crashValue * 0.012).toFixed(2))
+      setCrashValue(next)
+      if (next >= crashLimit) {
+        setCrashActive(false)
+        setNotice('The round crashed. Your demo stake is gone.')
+        setBalance(b => Math.max(0, b - stake))
+      }
+    }, 100)
+    return () => window.clearTimeout(timer)
   }, [crashActive, crashValue, crashLimit, stake])
 
   const visibleGames = gameList.filter(item => config.games?.[item.id] !== false)

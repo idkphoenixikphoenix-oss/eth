@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowLeft, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, MoreHorizontal, Plus, Send, ShieldBan, Smile, Sparkles, X } from 'lucide-react'
+import { SiteHeader } from '@/components/eth/site-header'
+
+export const Route = createFileRoute('/social')({ head: () => ({ meta: [{ title: 'Social · ETH' }] }), component: SocialPage })
+
+type Person = { id?: string; accountId?: string; username: string; displayName: string; avatarUrl: string | null; accent: string }
+type Story = Person & { id: string; caption: string; mediaAssetId: string; createdAt: number; expiresAt: number; views: number; viewed: number }
+type Post = Person & { id: string; body: string; mediaAssetId: string | null; createdAt: number; likes: number; comments: number; liked: number }
+type InboxItem = Person & { conversationId: string; updatedAt: number; lastMessage: string | null; lastMediaAssetId: string | null; lastMessageAt: number | null; lastSenderId: string | null; unread: number }
+type Message = { id: string; body: string; mediaAssetId: string | null; createdAt: number; senderId: string; senderUsername: string; mine: number }
+type Comment = { id: string; body: string; createdAt: number; username: string; displayName: string; avatarUrl: string | null }
+type Home = { me: Person; stories: Story[]; posts: Post[]; inbox: InboxItem[]; followingCount: number }
+
+async function uploadImage(file: File) {
+  const form = new FormData()
+  form.set('file', file)
+  form.set('category', 'social')
+  const response = await fetch('/api/member/media', { method: 'POST', body: form })
+  const data = await response.json() as { url?: string; id?: string; error?: string }
+  if (!response.ok || !data.id) throw new Error(data.error || 'Image upload failed.')
+  return data.id
+}
+async function socialAction(payload: Record<string, unknown>) {
+  const response = await fetch('/api/social', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+  const data = await response.json() as { error?: string; [key: string]: unknown }
+  if (!response.ok) throw new Error(data.error || 'Something went wrong.')
+  return data
+}
+function avatar(person: Person, size = 'size-10') {
+  return person.avatarUrl
+    ? <img src={person.avatarUrl} alt="" className={size + ' shrink-0 rounded-full border border-white/10 object-cover'} />
+    : <span className={size + ' grid shrink-0 place-items-center rounded-full border border-white/10 bg-white/[.06] text-sm font-semibold'} style={{ color: person.accent }}>{person.displayName.slice(0, 1).toUpperCase()}</span>
+}
+function mediaUrl(id: string | null | undefined) { return id ? '/api/media/' + id : '' }
+function timeAgo(value: number) {
+  const seconds = Math.max(0, Math.floor((Date.now() - value) / 1000))
+  if (seconds < 60) return 'now'
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm'
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h'
+  return Math.floor(seconds / 86400) + 'd'
+}
+
+function SocialPage() {
+  const [home, setHome] = useState<Home | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState<'feed' | 'messages'>('feed')
+  const [conversation, setConversation] = useState<InboxItem | null>(null)
+  const [messages, setMessages] = useState<Message[]>([])
+  const [messageDraft, setMessageDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [newUsername, setNewUsername] = useState('')
+  const [postDraft, setPostDraft] = useState('')
+  const [postFile, setPostFile] = useState<File | null>(null)
+  const [storyFile, setStoryFile] = useState<File | null>(null)
+  const [storyCaption, setStoryCaption] = useState('')
+  const [storyIndex, setStoryIndex] = useState<number | null>(null)
+  const [commentPost, setCommentPost] = useState<string | null>(null)
+  const [comments, setComments] = useState<Comment[]>([])
+  const [commentDraft, setCommentDraft] = useState('')
+  const [commentBusy, setCommentBusy] = useState(false)
+  const messageEnd = useRef<HTMLDivElement>(null)
+  const postInput = useRef<HTMLInputElement>(null)
+  const storyInput = useRef<HTMLInputElement>(null)
+  const messageInput = useRef<HTMLInputElement>(null)
+
+  const loadHome = useCallback(async () => {
+    const response = await fetch('/api/social?view=home', { cache: 'no-store' })
+    const data = await response.json() as Home & { error?: string }
+    if (!response.ok) throw new Error(data.error || 'Could not load Social.')
+    setHome(data)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    loadHome().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load Social.') }).finally(() => { if (active) setLoading(false) })
+    const timer = window.setInterval(() => { if (active) void loadHome().catch(() => undefined) }, 20000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [loadHome])
+
+  const loadMessages = useCallback(async (id: string) => {
+    const response = await fetch('/api/social?view=messages&conversationId=' + encodeURIComponent(id), { cache: 'no-store' })
+    const data = await response.json() as { messages?: Message[]; error?: string }
+    if (!response.ok) throw new Error(data.error || 'Could not load messages.')
+    setMessages(data.messages ?? [])
+    void socialAction({ action: 'mark_read', conversationId: id }).catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    if (!conversation) return
+    let active = true
+    const refresh = () => { if (active) void loadMessages(conversation.conversationId).catch(cause => setNotice(cause instanceof Error ? cause.message : 'Message refresh failed.')) }
+    refresh()
+    const timer = window.setInterval(refresh, 5000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [conversation, loadMessages])
+
+  useEffect(() => { messageEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [messages.length, conversation?.conversationId])
+
+  const storiesByPerson = useMemo(() => {
+    const map = new Map<string, Story[]>()
+    for (const story of home?.stories ?? []) {
+      const list = map.get(story.accountId ?? story.username) ?? []
+      list.push(story)
+      map.set(story.accountId ?? story.username, list)
+    }
+    return [...map.values()]
+  }, [home?.stories])
+
+  const showError = (cause: unknown) => setNotice(cause instanceof Error ? cause.message : 'Something went wrong.')
+  const startConversation = async () => {
+    if (!newUsername.trim() || busy) return
+    setBusy(true); setNotice('')
+    try {
+      const data = await socialAction({ action: 'start_conversation', username: newUsername.trim() }) as { conversationId: string }
+      await loadHome()
+      const item = home?.inbox.find(row => row.conversationId === data.conversationId)
+      setConversation(item ?? { conversationId: data.conversationId, username: newUsername.replace(/^@/, ''), displayName: newUsername.replace(/^@/, ''), avatarUrl: null, accent: '#758DEB', updatedAt: Date.now(), lastMessage: null, lastMediaAssetId: null, lastMessageAt: null, lastSenderId: null, unread: 0 })
+      setNewUsername('')
+      setTab('messages')
+    } catch (cause) { showError(cause) } finally { setBusy(false) }
+  }
+  const sendMessage = async (file?: File) => {
+    if (!conversation || busy || (!messageDraft.trim() && !file)) return
+    setBusy(true); setNotice('')
+    try {
+      const mediaAssetId = file ? await uploadImage(file) : null
+      await socialAction({ action: 'send_message', conversationId: conversation.conversationId, body: messageDraft.trim(), mediaAssetId })
+      setMessageDraft('')
+      await loadMessages(conversation.conversationId)
+      await loadHome()
+    } catch (cause) { showError(cause) } finally { setBusy(false) }
+  }
+  const createPost = async () => {
+    if (busy || (!postDraft.trim() && !postFile)) return
+    setBusy(true); setNotice('')
+    try {
+      const mediaAssetId = postFile ? await uploadImage(postFile) : null
+      await socialAction({ action: 'create_post', body: postDraft.trim(), mediaAssetId })
+      setPostDraft(''); setPostFile(null)
+      if (postInput.current) postInput.current.value = ''
+      await loadHome()
+    } catch (cause) { showError(cause) } finally { setBusy(false) }
+  }
+  const createStory = async () => {
+    if (!storyFile || busy) return
+    setBusy(true); setNotice('')
+    try {
+      const mediaAssetId = await uploadImage(storyFile)
+      await socialAction({ action: 'create_story', body: storyCaption.trim(), mediaAssetId })
+      setStoryFile(null); setStoryCaption('')
+      if (storyInput.current) storyInput.current.value = ''
+      await loadHome()
+    } catch (cause) { showError(cause) } finally { setBusy(false) }
+  }
+  const openComments = async (postId: string) => {
+    setCommentPost(postId); setComments([])
+    try {
+      const response = await fetch('/api/social?view=comments&postId=' + encodeURIComponent(postId), { cache: 'no-store' })
+      const data = await response.json() as { comments?: Comment[]; error?: string }
+      if (!response.ok) throw new Error(data.error || 'Could not load comments.')
+      setComments(data.comments ?? [])
+    } catch (cause) { showError(cause) }
+  }
+  const addComment = async () => {
+    if (!commentPost || !commentDraft.trim() || commentBusy) return
+    setCommentBusy(true)
+    try {
+      await socialAction({ action: 'comment', postId: commentPost, body: commentDraft.trim() })
+      setCommentDraft('')
+      await openComments(commentPost)
+      await loadHome()
+    } catch (cause) { showError(cause) } finally { setCommentBusy(false) }
+  }
+
+  if (loading) return <main className="min-h-svh bg-black"><SiteHeader /><div className="mx-auto max-w-6xl px-5 py-20 text-sm text-white/45">Opening your corner of ETH…</div></main>
+  if (error) return <main className="min-h-svh bg-black"><SiteHeader /><div className="mx-auto max-w-lg px-5 py-24 text-center"><div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/[.04]"><Sparkles className="size-6" /></div><h1 className="text-2xl font-bold">Social starts with you.</h1><p className="mt-2 text-sm text-white/45">{error}</p><Link to="/login" className="mt-6 inline-flex rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-black">Sign in to ETH</Link></div></main>
+
+  const activeStory = storyIndex === null ? null : storiesByPerson[storyIndex]?.[0]
+  const currentStories = storyIndex === null ? [] : storiesByPerson[storyIndex] ?? []
+  const activeStoryIndex = activeStory ? currentStories.findIndex(item => item.id === activeStory.id) : -1
+  const storyStep = (direction: number) => {
+    if (storyIndex === null) return
+    const next = storyIndex + direction
+    if (next < 0) { setStoryIndex(null); return }
+    if (next >= storiesByPerson.length) { setStoryIndex(null); return }
+    setStoryIndex(next)
+  }
+
+  return (
+    <main className="min-h-svh bg-[#050505] text-white">
+      <SiteHeader />
+      <div className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pb-16 pt-7 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)_320px] lg:px-8">
+        <aside className="hidden lg:block">
+          <div className="sticky top-20 space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-white/[.025] p-4">
+              <div className="flex items-center gap-3">{avatar(home.me, 'size-11')}<div className="min-w-0"><p className="truncate text-sm font-semibold">{home.me.displayName}</p><p className="truncate text-xs text-white/40">@{home.me.username}</p></div></div>
+              <div className="mt-4 grid grid-cols-2 gap-2"><div className="rounded-xl bg-white/[.04] p-3"><p className="text-lg font-bold">{home.followingCount}</p><p className="text-[10px] uppercase tracking-wider text-white/35">Following</p></div><div className="rounded-xl bg-white/[.04] p-3"><p className="text-lg font-bold">{home.posts.filter(p => p.username === home.me.username).length}</p><p className="text-[10px] uppercase tracking-wider text-white/35">Your posts</p></div></div>
+            </div>
+            <nav className="space-y-1">
+              <button onClick={() => setTab('feed')} className={'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ' + (tab === 'feed' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:bg-white/[.05] hover:text-white')}><Sparkles className="size-4" /> Home feed</button>
+              <button onClick={() => setTab('messages')} className={'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ' + (tab === 'messages' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:bg-white/[.05] hover:text-white')}><MessageCircle className="size-4" /> Messages <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px]">{home.inbox.reduce((n, item) => n + Number(item.unread || 0), 0)}</span></button>
+              <Link to="/members" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/55 transition hover:bg-white/[.05] hover:text-white"><ArrowUpRight className="size-4" /> Discover members</Link>
+            </nav>
+            <div className="rounded-2xl border border-white/[.07] p-4"><p className="text-xs font-semibold">Your space. Your people.</p><p className="mt-1 text-xs leading-5 text-white/35">Share what you're making, catch up, and keep the good conversations close.</p></div>
+          </div>
+        </aside>
+
+        <section className="min-w-0 space-y-5">
+          <div className="flex items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.25em] text-white/35">ETH / SOCIAL</p><h1 className="mt-1 text-3xl font-extrabold tracking-[-.06em] sm:text-4xl">Your people<span className="text-white/30">.</span></h1><p className="mt-1 text-sm text-white/40">A little corner of the internet that's yours.</p></div><div className="flex gap-1 rounded-full border border-white/10 bg-white/[.03] p-1 lg:hidden"><button onClick={() => setTab('feed')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'feed' ? 'bg-white text-black' : 'text-white/55')}>Feed</button><button onClick={() => setTab('messages')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'messages' ? 'bg-white text-black' : 'text-white/55')}>DMs</button></div></div>
+
+          <div className="rounded-2xl border border-white/[.09] bg-white/[.025] p-4">
+            <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-semibold">Stories</p><p className="text-[11px] text-white/35">The little moments · gone in 24 hours</p></div><span className="font-mono text-[10px] text-white/30">{home.stories.length} LIVE</span></div>
+            <div className="flex gap-4 overflow-x-auto pb-1">
+              <button onClick={() => storyInput.current?.click()} className="group flex w-[66px] shrink-0 flex-col items-center gap-2 text-center"><span className="relative grid size-[58px] place-items-center rounded-full border border-dashed border-white/30 bg-white/[.04] transition group-hover:bg-white/[.1]"><Plus className="size-5" /><span className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-white text-black"><Camera className="size-3" /></span></span><span className="w-full truncate text-[10px] text-white/65">Your story</span></button>
+              {storiesByPerson.map((group, index) => { const first = group[0]; return <button key={first.accountId ?? first.username} onClick={() => { setStoryIndex(index); void socialAction({ action: 'view_story', storyId: first.id }).catch(() => undefined) }} className="group flex w-[66px] shrink-0 flex-col items-center gap-2 text-center"><span className="rounded-full bg-gradient-to-tr from-fuchsia-500 via-orange-400 to-amber-300 p-[2px]"><span className="block rounded-full bg-black p-[2px]">{avatar(first, 'size-[54px]')}</span></span><span className="w-full truncate text-[10px] text-white/65">{first.username === home.me.username ? 'You' : first.displayName}</span></button> })}
+            </div>
+            <input ref={storyInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" onChange={event => setStoryFile(event.target.files?.[0] ?? null)} />
+            {storyFile && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white/[.04] p-3"><span className="min-w-0 flex-1 truncate text-xs">{storyFile.name}</span><input value={storyCaption} onChange={event => setStoryCaption(event.target.value)} maxLength={180} placeholder="Add a caption…" className="min-w-[120px] flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs outline-none" /><button disabled={busy} onClick={() => void createStory()} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{busy ? 'Posting…' : 'Share story'}</button><button onClick={() => setStoryFile(null)} aria-label="Cancel story"><X className="size-4" /></button></div>}
+          </div>
+
+          {tab === 'feed' ? <div className="space-y-4">
+            <div className="rounded-2xl border border-white/[.09] bg-white/[.025] p-4">
+              <div className="flex gap-3">{avatar(home.me)}<div className="min-w-0 flex-1"><textarea value={postDraft} onChange={event => setPostDraft(event.target.value)} maxLength={2000} rows={2} placeholder="What's happening in your world?" className="w-full resize-none bg-transparent py-2 text-sm outline-none placeholder:text-white/30" /><div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[.07] pt-3"><div className="flex items-center gap-2"><button onClick={() => postInput.current?.click()} className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-white/45 hover:bg-white/[.06] hover:text-white"><ImagePlus className="size-4" /> Photo</button>{postFile && <span className="max-w-40 truncate text-[10px] text-white/40">{postFile.name}</span>}</div><button disabled={busy || (!postDraft.trim() && !postFile)} onClick={() => void createPost()} className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-white/85 disabled:opacity-35">{busy ? 'Sharing…' : 'Share post'}</button></div></div></div>
+              <input ref={postInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" onChange={event => setPostFile(event.target.files?.[0] ?? null)} />
+            </div>
+            {home.posts.length === 0 && <div className="rounded-2xl border border-dashed border-white/10 px-6 py-16 text-center"><div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-white/[.05]"><Sparkles className="size-5 text-white/55" /></div><h2 className="text-base font-semibold">It's quiet in here.</h2><p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-white/40">Be the first to share a photo, a thought, or what you're working on.</p></div>}
+            {home.posts.map(post => <article key={post.id} className="overflow-hidden rounded-2xl border border-white/[.09] bg-white/[.025]">
+              <div className="flex items-center gap-3 p-4">{avatar(post)}<div className="min-w-0 flex-1"><Link to="/$username" params={{ username: post.username }} className="text-sm font-semibold hover:underline">{post.displayName}</Link><p className="text-[11px] text-white/35">@{post.username} · {timeAgo(post.createdAt)}</p></div><button aria-label="More post actions" onClick={() => { if (confirm('Block @' + post.username + '? They will no longer appear in your Social feed or messages.')) void socialAction({ action: 'block', username: post.username }).then(loadHome).catch(showError) }} className="rounded-lg p-2 text-white/35 hover:bg-white/[.06] hover:text-white"><MoreHorizontal className="size-4" /></button></div>
+              {post.body && <p className="whitespace-pre-wrap px-4 pb-4 text-sm leading-6 text-white/85">{post.body}</p>}
+              {post.mediaAssetId && <img src={mediaUrl(post.mediaAssetId)} alt="Post attachment" loading="lazy" className="max-h-[620px] w-full bg-black object-contain" />}
+              <div className="flex items-center gap-4 border-t border-white/[.07] px-4 py-3"><button onClick={() => void socialAction({ action: 'react', postId: post.id, reaction: 'like' }).then(loadHome).catch(showError)} className={'inline-flex items-center gap-1.5 text-xs transition ' + (post.liked ? 'text-rose-300' : 'text-white/45 hover:text-white')}><Heart className={'size-4 ' + (post.liked ? 'fill-current' : '')} /> {post.likes}</button><button onClick={() => void openComments(post.id)} className="inline-flex items-center gap-1.5 text-xs text-white/45 hover:text-white"><MessageCircle className="size-4" /> {post.comments} comments</button><span className="ml-auto text-[10px] text-white/25">ETH SOCIAL</span></div>
+              {commentPost === post.id && <div className="border-t border-white/[.07] p-4"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-semibold">Conversation</p><button onClick={() => setCommentPost(null)} aria-label="Close comments"><X className="size-4 text-white/40" /></button></div><div className="max-h-48 space-y-3 overflow-y-auto">{comments.map(comment => <div key={comment.id} className="flex gap-2">{comment.avatarUrl ? <img src={comment.avatarUrl} alt="" className="size-7 rounded-full object-cover" /> : <span className="grid size-7 place-items-center rounded-full bg-white/10 text-[10px]">{comment.displayName.slice(0,1)}</span>}<div className="min-w-0 flex-1 rounded-xl bg-white/[.04] px-3 py-2"><p className="text-[11px] font-semibold">{comment.displayName} <span className="font-normal text-white/35">@{comment.username}</span></p><p className="mt-1 whitespace-pre-wrap text-xs text-white/75">{comment.body}</p></div></div>)}{comments.length === 0 && <p className="text-xs text-white/35">Start the conversation.</p>}</div><div className="mt-3 flex gap-2"><input value={commentDraft} onChange={event => setCommentDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void addComment() }} maxLength={500} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black px-3 py-2 text-xs outline-none" /><button disabled={commentBusy || !commentDraft.trim()} onClick={() => void addComment()} className="rounded-xl bg-white px-3 text-black disabled:opacity-40"><Send className="size-4" /></button></div></div>}
+            </article>)}
+          </div> : <div className="overflow-hidden rounded-2xl border border-white/[.09] bg-white/[.025]">
+            <div className="border-b border-white/[.08] p-4"><button onClick={() => setConversation(null)} className="mb-3 inline-flex items-center gap-1 text-xs text-white/40 hover:text-white"><ArrowLeft className="size-3.5" /> All conversations</button><p className="text-lg font-bold">Messages</p><p className="text-xs text-white/35">Private conversations between ETH members.</p><div className="mt-3 flex gap-2"><input value={newUsername} onChange={event => setNewUsername(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void startConversation() }} placeholder="Start a chat · username" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black px-3 py-2.5 text-xs outline-none" /><button onClick={() => void startConversation()} disabled={busy || !newUsername.trim()} className="rounded-xl bg-white px-3 text-black disabled:opacity-40"><Plus className="size-4" /></button></div></div>
+            {conversation ? <div className="flex min-h-[540px] flex-col">
+              <div className="flex items-center gap-3 border-b border-white/[.07] px-4 py-3">{avatar(conversation, 'size-9')}<div className="min-w-0 flex-1"><p className="text-sm font-semibold">{conversation.displayName}</p><p className="text-[11px] text-white/35">@{conversation.username}</p></div><Link to="/$username" params={{ username: conversation.username }} className="rounded-lg p-2 text-white/40 hover:bg-white/[.05]"><ArrowUpRight className="size-4" /></Link><button title="Block member" onClick={() => { if (confirm('Block @' + conversation.username + '?')) void socialAction({ action: 'block', username: conversation.username }).then(() => { setConversation(null); setMessages([]); return loadHome() }).catch(showError) }} className="rounded-lg p-2 text-white/40 hover:bg-white/[.05]"><ShieldBan className="size-4" /></button></div>
+              <div className="flex-1 space-y-3 overflow-y-auto p-4">{messages.map(message => <div key={message.id} className={'flex ' + (message.mine ? 'justify-end' : 'justify-start')}><div className={'max-w-[82%] rounded-2xl px-3 py-2 ' + (message.mine ? 'rounded-br-md bg-white text-black' : 'rounded-bl-md bg-white/[.07] text-white')} >{message.body && <p className="whitespace-pre-wrap text-sm leading-5">{message.body}</p>}{message.mediaAssetId && <img src={mediaUrl(message.mediaAssetId)} alt="Message attachment" className="mt-1 max-h-72 rounded-xl object-contain" />}<p className={'mt-1 text-right text-[9px] ' + (message.mine ? 'text-black/40' : 'text-white/30')}>{timeAgo(message.createdAt)}</p></div></div>)}{messages.length === 0 && <div className="grid min-h-64 place-items-center text-center"><div><MessageCircle className="mx-auto mb-2 size-6 text-white/25" /><p className="text-sm text-white/50">Say hey.</p><p className="mt-1 text-xs text-white/30">This is the start of something.</p></div></div>}<div ref={messageEnd} /></div>
+              <div className="border-t border-white/[.07] p-3"><div className="flex items-end gap-2"><button onClick={() => messageInput.current?.click()} title="Attach image" className="grid size-10 shrink-0 place-items-center rounded-xl text-white/45 hover:bg-white/[.06]"><ImagePlus className="size-4" /></button><input ref={messageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" onChange={event => { const file = event.target.files?.[0]; if (file) void sendMessage(file); event.target.value = '' }} /><input value={messageDraft} onChange={event => setMessageDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage() } }} maxLength={2000} placeholder="Message…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black px-3 py-3 text-sm outline-none placeholder:text-white/25" /><button disabled={busy || !messageDraft.trim()} onClick={() => void sendMessage()} className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-black disabled:opacity-35"><Send className="size-4" /></button></div><p className="mt-2 px-1 text-[9px] text-white/25">Images up to 10 MB · messages refresh automatically</p></div>
+            </div> : <div className="divide-y divide-white/[.06]">{home.inbox.map(item => <button key={item.conversationId} onClick={() => { setConversation(item); setMessages([]) }} className="flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-white/[.04]">{avatar(item)}<span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-sm font-semibold">{item.displayName}<span className="text-[10px] font-normal text-white/35">@{item.username}</span></span><span className="mt-1 block truncate text-xs text-white/40">{item.lastMessage || (item.lastMediaAssetId ? 'Photo' : 'Start chatting')}</span></span><span className="flex flex-col items-end gap-1">{item.lastMessageAt && <span className="text-[9px] text-white/30">{timeAgo(item.lastMessageAt)}</span>}{Number(item.unread) > 0 && <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-bold text-black">{item.unread}</span>}</span></button>)}{home.inbox.length === 0 && <div className="px-6 py-16 text-center"><MessageCircle className="mx-auto mb-3 size-6 text-white/25" /><p className="text-sm font-semibold">No messages yet</p><p className="mt-1 text-xs text-white/35">Start a conversation by entering someone's username above.</p></div>}</div>}
+          </div>}
+          {notice && <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[.04] px-4 py-3 text-xs text-white/70"><span>{notice}</span><button onClick={() => setNotice('')}><X className="size-4" /></button></div>}
+        </section>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-20 space-y-4">
+            <div className="flex items-center justify-between"><p className="text-sm font-semibold">Messages</p><button onClick={() => setTab('messages')} className="text-[10px] text-white/40 hover:text-white">Open inbox ↗</button></div>
+            <div className="overflow-hidden rounded-2xl border border-white/[.09] bg-white/[.025]">
+              {home.inbox.slice(0, 7).map(item => <button key={item.conversationId} onClick={() => { setConversation(item); setTab('messages') }} className="flex w-full items-center gap-3 border-b border-white/[.05] px-3 py-3 text-left last:border-0 hover:bg-white/[.04]">{avatar(item, 'size-9')}<span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{item.displayName}</span><span className="mt-0.5 block truncate text-[10px] text-white/35">{item.lastMessage || 'Send a message'}</span></span>{Number(item.unread) > 0 && <span className="size-1.5 rounded-full bg-white" />}</button>)}
+              {home.inbox.length === 0 && <div className="p-5 text-center text-xs text-white/35">Your DMs will show up here.</div>}
+            </div>
+            <div className="rounded-2xl border border-white/[.08] p-4"><div className="flex items-center gap-2 text-xs font-semibold"><ShieldBan className="size-3.5 text-white/45" /> Your space, your rules</div><p className="mt-2 text-[11px] leading-5 text-white/35">Block anyone from their post or chat. Keep personal details private, and only share media you're comfortable posting.</p><Link to="/privacy" className="mt-3 inline-flex items-center gap-1 text-[10px] text-white/55 hover:text-white">Privacy & safety <ArrowUpRight className="size-3" /></Link></div>
+          </div>
+        </aside>
+      </div>
+
+      {storyIndex !== null && activeStory && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95 p-3 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Story viewer"><button onClick={() => setStoryIndex(null)} className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2"><X className="size-5" /></button><button onClick={() => storyStep(-1)} aria-label="Previous story" className="absolute left-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:left-8"><ChevronLeft className="size-6" /></button><div className="relative flex h-[min(82vh,780px)] w-full max-w-[440px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#101010] shadow-2xl"><div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{currentStories.map(story => <span key={story.id} className="h-0.5 flex-1 rounded-full bg-white/30"><span className="block h-full rounded-full bg-white" style={{ width: story.id === activeStory.id ? '100%' : '0%' }} /></span>)}</div><div className="relative flex items-center gap-2 px-4 pb-3 pt-7">{avatar(activeStory, 'size-8')}<span className="text-xs font-semibold">{activeStory.displayName}</span><span className="text-[10px] text-white/45">{timeAgo(activeStory.createdAt)}</span></div><img src={mediaUrl(activeStory.mediaAssetId)} alt="Story" className="min-h-0 flex-1 bg-black object-contain" />{activeStory.caption && <p className="p-4 text-sm">{activeStory.caption}</p>}<div className="px-4 pb-4 text-[10px] text-white/35">{activeStory.views} views · expires in {Math.max(1, Math.ceil((activeStory.expiresAt - Date.now()) / 3600000))}h</div></div><button onClick={() => storyStep(1)} aria-label="Next story" className="absolute right-3 top-1/2 z-10 rounded-full bg-white/10 p-2 sm:right-8"><ChevronRight className="size-6" /></button></div>}
+    </main>
+  )
+}

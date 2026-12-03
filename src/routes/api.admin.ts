@@ -14,6 +14,7 @@ import {
   profiles,
   projects,
   socialLinks,
+  usernameSlots,
 } from '../../db/schema'
 import { discordPublicBadges, normalizeDiscordProfile } from '@/lib/discord-identity'
 import { discordRequest, getDiscordUser, getOwnerPermissions, hasOwnerPermission, isPrimaryOwnerEmail, json, originAllowed, verifyOwner } from '@/lib/server/discord-admin'
@@ -205,6 +206,8 @@ export const Route = createFileRoute('/api/admin')({
             if (!displayName || displayName.length > 80 || bio.length > 280) return json({ error: 'Name or bio is outside the allowed length.' }, 400)
             const [usernameOwner] = await db.select({ id: profiles.id }).from(profiles).where(and(sql`lower(${profiles.username}) = ${username.toLowerCase()}`, ne(profiles.id, profileId))).limit(1)
             if (usernameOwner) return json({ error: 'That username is already in use (usernames are case-insensitive).' }, 409)
+            const [claimedUsername] = await db.select({ id: usernameSlots.id }).from(usernameSlots).where(eq(usernameSlots.usernameLower, username)).limit(1)
+            if (claimedUsername) return json({ error: 'That username is currently reserved in a member username slot.' }, 409)
             if (!['public', 'unlisted', 'hidden', 'disabled', 'draft'].includes(visibility)) return json({ error: 'Invalid visibility.' }, 400)
             if (!['active', 'suspended', 'disabled'].includes(accountState)) return json({ error: 'Invalid account state.' }, 400)
             if (!['default', 'minimal', 'portfolio'].includes(layout)) return json({ error: 'Invalid profile layout.' }, 400)

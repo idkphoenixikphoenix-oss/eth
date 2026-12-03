@@ -49,7 +49,16 @@ export const Route = createFileRoute('/api/profiles/$username')({
           .innerJoin(accounts, eq(profileComments.authorId, accounts.id))
           .where(and(eq(profileComments.profileId, member.id), eq(profileComments.status, 'approved')))
           .orderBy(desc(profileComments.createdAt)).limit(50)
-        return json({ enabled: true, comments: rows })
+        const displayComments = (member.customization?.fakeComments ?? []).map((body, index) => ({
+          id: `display-${index}`,
+          body,
+          createdAt: new Date().toISOString(),
+          authorName: member.displayName,
+          authorUsername: member.username,
+          parentId: null,
+          displayOnly: true,
+        }))
+        return json({ enabled: true, comments: [...rows, ...displayComments].slice(0, 50) })
       }
 
       if (url.searchParams.get('reactions') === '1') {

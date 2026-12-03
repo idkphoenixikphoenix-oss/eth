@@ -626,6 +626,7 @@ export interface RootRouteChildren {
   ApiMemberMediaRoute: typeof ApiMemberMediaRoute
   ApiMemberProfileRoute: typeof ApiMemberProfileRoute
   ApiProfilesUsernameRoute: typeof ApiProfilesUsernameRoute
+  ApiMemberUsernamesRoute: typeof ApiMemberUsernamesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -915,6 +916,13 @@ declare module '@tanstack/react-router' {
       path: '/api/member/profile'
       fullPath: '/api/member/profile'
       preLoaderRoute: typeof ApiMemberProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/member/usernames': {
+      id: '/api/member/usernames'
+      path: '/api/member/usernames'
+      fullPath: '/api/member/usernames'
+      preLoaderRoute: typeof ApiMemberUsernamesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/music/$assetId': {

@@ -9,6 +9,7 @@ import {
   profiles,
   projects,
   socialLinks,
+  usernameSlots,
 } from "../../../db/schema";
 import {
   type BadgeDef,
@@ -102,6 +103,7 @@ async function hydrate(
     reactionRows,
     badgeResult,
     integrationRows,
+    usernameSlotRows,
   ] = await Promise.all([
     db.select().from(socialLinks).where(inArray(socialLinks.profileId, ids)),
     db.select().from(projects).where(inArray(projects.profileId, ids)),
@@ -140,6 +142,7 @@ async function hydrate(
       .from(platformSettings)
       .where(eq(platformSettings.key, "integrations"))
       .limit(1),
+    db.select().from(usernameSlots).where(inArray(usernameSlots.profileId, ids)),
   ]);
 
   const badgeRows = badgeResult.results ?? [];
@@ -192,6 +195,8 @@ async function hydrate(
       category: row.category ?? "Member",
       joined: row.joinedAt.toISOString(),
       featured: row.featured,
+      usernameSlotLimit: row.usernameSlotLimit ?? 3,
+      usernameSlots: usernameSlotRows.filter((slot) => slot.profileId === row.id && slot.isPublic).map((slot) => ({ id: slot.id, username: slot.username, isPublic: slot.isPublic })),
       visibility: row.visibility as Member["visibility"],
       links: links
         .filter(

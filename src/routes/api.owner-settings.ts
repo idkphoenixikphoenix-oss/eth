@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { db } from "../../db";
 import {
   accounts,
+  arcadeGrants,
   commentReports,
   mediaAssets,
   ownerAuditLog,
@@ -354,6 +355,20 @@ export const Route = createFileRoute("/api/owner-settings")({
             id?: string;
             status?: string;
           };
+          if (body.action === "arcade-grant") {
+            const username = String(body.username ?? "").trim().replace(/^@/, "").toLowerCase();
+            const amount = Number(body.amount);
+            if (!/^[a-z0-9_]{2,24}$/.test(username) || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000)
+              return json({ error: "Enter a valid username and an amount from 1 to 1,000,000 credits." }, 400);
+            const [target] = await db.select({ id: accounts.id, username: accounts.username, displayName: accounts.displayName })
+              .from(accounts).where(sql`lower(${accounts.username}) = ${username}`).limit(1);
+            if (!target) return json({ error: "No ETH member was found with that username." }, 404);
+            await db.batch([
+              db.insert(arcadeGrants).values({ id: crypto.randomUUID(), accountId: target.id, amount, grantedBy: actor }),
+              db.insert(ownerAuditLog).values({ actor, action: "arcade.credits.grant", details: { accountId: target.id, username: target.username, amount } }),
+            ]);
+            return json({ ok: true, member: { username: target.username, displayName: target.displayName }, amount });
+          }
           if (body.action === "comment-moderate") {
             const id = String(body.id ?? "");
             const status = String(body.status ?? "");

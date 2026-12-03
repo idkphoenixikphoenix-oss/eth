@@ -164,6 +164,7 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
       <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="xl" ring shape={m.customization?.avatarShape} fit={m.customization?.avatarFit} zoom={m.customization?.avatarZoom} border={m.customization?.avatarBorder} glow={m.customization?.avatarGlow} />
       <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">{m.displayName}</h1>
       <p className="mt-0.5 font-mono text-xs text-text-3">@{m.username}</p>
+      {m.usernameSlots && m.usernameSlots.length > 0 && <div className={cn("mt-2 flex flex-wrap gap-1.5", center && "justify-center")} aria-label="Additional usernames">{m.usernameSlots.map((slot) => <span key={slot.id} className="rounded-full border border-border bg-white/[0.035] px-2 py-0.5 font-mono text-[10px] text-text-2">@{slot.username}</span>)}</div>}
       {m.discord && <div className={cn('mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text-3', center && 'justify-center')}>
         <a href={`https://discord.com/users/${m.discord.id}`} target="_blank" rel="noopener noreferrer" className="font-mono transition hover:text-foreground">Discord · @{m.discord.username}</a>
         <span className="rounded-full border border-border px-2 py-0.5">{m.discord.presenceStatus === 'unknown' ? 'Presence unavailable' : m.discord.presenceStatus === 'dnd' ? 'Do Not Disturb' : m.discord.presenceStatus}</span>

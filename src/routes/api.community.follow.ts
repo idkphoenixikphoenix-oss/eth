@@ -19,13 +19,13 @@ function database() {
 
 async function profile(username: string) {
   return database().prepare(
-    `SELECT p.id, p.username,
+    `SELECT p.id, p.username, p.customization,
        (SELECT a.id FROM accounts a WHERE lower(a.username) = lower(p.username) LIMIT 1) AS owner_id
      FROM eth_profiles p
      WHERE lower(p.username) = lower(?) AND p.account_state = 'active'
        AND p.visibility IN ('public', 'unlisted')
      LIMIT 1`,
-  ).bind(username).first<{ id: string; username: string; owner_id: string | null }>()
+  ).bind(username).first<{ id: string; username: string; owner_id: string | null; customization: string | null }>()
 }
 
 export const Route = createFileRoute('/api/community/follow')({
@@ -55,7 +55,12 @@ export const Route = createFileRoute('/api/community/follow')({
             following = !!row
           }
 
-          return json({ followers: count?.total ?? 0, following, authenticated: !!account })
+          let fakeFollowers = 0
+          try {
+            const settings = typeof target.customization === 'string' ? JSON.parse(target.customization) as { fakeStats?: { followers?: number } } : {}
+            fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(settings.fakeStats?.followers ?? 0))))
+          } catch { fakeFollowers = 0 }
+          return json({ followers: Math.max(count?.total ?? 0, fakeFollowers), following, authenticated: !!account })
         } catch (error) {
           console.error('Follow status failed:', error)
           return json({ error: 'Could not load follow status.' }, 500)
@@ -110,7 +115,13 @@ export const Route = createFileRoute('/api/community/follow')({
             'SELECT COUNT(*) AS total FROM eth_profile_follows WHERE profile_id = ?',
           ).bind(target.id).first<{ total: number }>()
 
-          return json({ ok: true, following: action === 'follow', followers: count?.total ?? 0 })
+          let fakeFollowers = 0
+          try {
+            const current = await db.prepare('SELECT customization FROM eth_profiles WHERE id = ?').bind(target.id).first<{ customization: string | null }>()
+            const settings = current?.customization ? JSON.parse(current.customization) as { fakeStats?: { followers?: number } } : {}
+            fakeFollowers = Math.max(0, Math.min(1_000_000_000, Math.floor(Number(settings.fakeStats?.followers ?? 0))))
+          } catch { fakeFollowers = 0 }
+          return json({ ok: true, following: action === 'follow', followers: Math.max(count?.total ?? 0, fakeFollowers) })
         } catch (error) {
           console.error('Follow update failed:', error)
           return json({ error: 'Could not update follow.' }, 500)

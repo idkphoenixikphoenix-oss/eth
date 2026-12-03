@@ -338,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/api/member/profile': typeof ApiMemberProfileRoute
   '/api/member/usernames': typeof ApiMemberUsernamesRoute
   '/api/member/usernames': typeof ApiMemberUsernamesRoute
+  '/api/member/usernames': typeof ApiMemberUsernamesRoute
   '/api/music/$assetId': typeof ApiMusicAssetIdRoute
   '/api/profiles/$username': typeof ApiProfilesUsernameRoute
   '/owner/profiles/$id': typeof OwnerProfilesIdRoute
@@ -484,6 +485,7 @@ export interface FileRouteTypes {
     | '/api/media/$assetId'
     | '/api/member/media'
     | '/api/member/profile'
+    | '/api/member/usernames'
     | '/api/music/$assetId'
     | '/api/profiles/$username'
     | '/owner/profiles/$id'
@@ -531,6 +533,7 @@ export interface FileRouteTypes {
     | '/api/media/$assetId'
     | '/api/member/media'
     | '/api/member/profile'
+    | '/api/member/usernames'
     | '/api/music/$assetId'
     | '/api/profiles/$username'
     | '/owner/profiles/$id'
@@ -579,6 +582,7 @@ export interface FileRouteTypes {
     | '/api/media/$assetId'
     | '/api/member/media'
     | '/api/member/profile'
+    | '/api/member/usernames'
     | '/api/music/$assetId'
     | '/api/profiles/$username'
     | '/owner/profiles/$id'

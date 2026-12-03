@@ -193,6 +193,8 @@ export const Route = createFileRoute('/api/member/profile')({
             'SELECT id FROM accounts WHERE lower(username) = ? AND id != ? LIMIT 1'
           ).bind(username, account.id).first<{ id: string }>()
           if (accountUsernameOwner) return json({ error: 'That username is already in use.' }, 409)
+          const claimedUsername = await database().prepare('SELECT id FROM eth_username_slots WHERE username_lower = ? LIMIT 1').bind(username).first<{ id: string }>()
+          if (claimedUsername) return json({ error: 'That username is reserved by a member username slot.' }, 409)
 
           const music = profile.music && typeof profile.music === 'object'
             ? profile.music as Record<string, unknown>

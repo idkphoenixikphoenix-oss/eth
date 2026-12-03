@@ -245,6 +245,14 @@ export const Route = createFileRoute('/api/admin')({
               cursorTrail: rawCustomization.cursorTrail === true,
               effect: ['none', 'glow', 'scanlines', 'grain'].includes(String(rawCustomization.effect)) ? String(rawCustomization.effect) : 'none',
               entrance: ['none', 'fade', 'rise', 'glitch'].includes(String(rawCustomization.entrance)) ? String(rawCustomization.entrance) : 'fade',
+              fakeStats: (() => {
+                const raw = rawCustomization.fakeStats && typeof rawCustomization.fakeStats === 'object' ? rawCustomization.fakeStats as Record<string, unknown> : {}
+                const safe = (key: string) => {
+                  const value = Number(raw[key] ?? 0)
+                  return Number.isFinite(value) ? Math.max(0, Math.min(1_000_000_000, Math.floor(value))) : 0
+                }
+                return { views: safe('views'), likes: safe('likes'), dislikes: safe('dislikes'), followers: safe('followers'), comments: safe('comments') }
+              })(),
             }
 
             const statements: unknown[] = [
@@ -262,6 +270,7 @@ export const Route = createFileRoute('/api/admin')({
                 skills,
                 badges: badgeIds,
                 featured: profile.featured === true,
+                usernameSlotLimit: Math.max(1, Math.min(100, Math.floor(Number(profile.usernameSlotLimit ?? 3) || 3))),
                 customization,
                 visibility,
                 accountState,

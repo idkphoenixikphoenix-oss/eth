@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Check, Save, ShieldCheck } from 'lucide-react'
+import { Check, Gift, Save, ShieldCheck, UserRoundPlus } from 'lucide-react'
 
 export const Route = createFileRoute('/owner/arcade')({ component: ArcadeSettings })
 type Config = { enabled: boolean; tabLabel: string; pageTitle: string; subtitle: string; games: Record<string, boolean>; gameTitles: Record<string, string>; badges: { id: string; name: string; icon: string }[] }
@@ -11,6 +11,10 @@ function ArcadeSettings() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [grantUsername, setGrantUsername] = useState('')
+  const [grantAmount, setGrantAmount] = useState('1000')
+  const [grantBusy, setGrantBusy] = useState(false)
+  const [grantMessage, setGrantMessage] = useState('')
   useEffect(() => {
     fetch('/api/owner-settings?action=settings', { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Could not load settings.'); return await r.json() as { settings?: { arcade?: Partial<Config> } } }).then(data => setConfig({ ...defaults, ...data.settings?.arcade, games: { ...defaults.games, ...data.settings?.arcade?.games }, gameTitles: { ...data.settings?.arcade?.gameTitles }, badges: Array.isArray(data.settings?.arcade?.badges) ? data.settings.arcade.badges : defaults.badges })).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load settings.')).finally(() => setLoading(false))
   }, [])
@@ -28,6 +32,31 @@ function ArcadeSettings() {
   if (loading) return <p className="text-sm text-text-3">Loading arcade controls…</p>
   return <div className="max-w-3xl space-y-7">
     <div><div className="mb-2 inline-flex items-center gap-2 rounded-full border border-violet-300/20 bg-violet-300/[.06] px-3 py-1 text-[10px] uppercase tracking-widest text-violet-200"><ShieldCheck className="size-3"/> Primary owner controls</div><h1 className="text-2xl font-semibold">Arcade controls</h1><p className="mt-1 text-sm text-text-3">Manage the public arcade, game visibility, labels, and signed-in member badge icons.</p></div>
+    <section className="space-y-4 rounded-xl border border-violet-300/20 bg-violet-300/[.035] p-5">
+      <div className="flex items-center gap-2"><Gift className="size-4 text-violet-200"/><h2 className="text-sm font-semibold">Give demo credits</h2></div>
+      <p className="text-xs text-text-3">Grant fictional Arcade credits to a registered ETH member. Credits are added to their saved demo wallet and can only be used inside the Arcade.</p>
+      <form className="grid gap-3 sm:grid-cols-[1fr_160px_auto]" onSubmit={async e => {
+        e.preventDefault();
+        const username = grantUsername.trim().replace(/^@/, '');
+        const amount = Number(grantAmount);
+        if (!username || !Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) { setGrantMessage('Enter a valid member username and 1–1,000,000 credits.'); return; }
+        if (!window.confirm('Give ' + amount.toLocaleString() + ' demo credits to @' + username + '?')) return;
+        setGrantBusy(true); setGrantMessage('');
+        try {
+          const response = await fetch('/api/owner-settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'arcade-grant', username, amount }) });
+          const data = await response.json() as { error?: string; member?: { username: string; displayName: string }; amount?: number };
+          if (!response.ok) throw new Error(data.error || 'Could not grant credits.');
+          setGrantMessage('Granted ' + Number(data.amount).toLocaleString() + ' credits to @' + data.member?.username + '.');
+          setGrantUsername('');
+        } catch (error) { setGrantMessage(error instanceof Error ? error.message : 'Could not grant credits.'); }
+        finally { setGrantBusy(false); }
+      }}>
+        <label className="text-xs text-text-3">Member username<input className={field} value={grantUsername} onChange={e=>setGrantUsername(e.target.value)} placeholder="username or @username" maxLength={25} required/></label>
+        <label className="text-xs text-text-3">Credits<input className={field} type="number" min="1" max="1000000" step="1" value={grantAmount} onChange={e=>setGrantAmount(e.target.value)} required/></label>
+        <div className="flex items-end"><button type="submit" disabled={grantBusy} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-300 px-4 py-2.5 text-xs font-semibold text-black disabled:opacity-50"><UserRoundPlus className="size-3.5"/>{grantBusy?"Granting…":"Give credits"}</button></div>
+      </form>
+      {grantMessage && <p role="status" className="text-xs text-text-2">{grantMessage}</p>}
+    </section>
     <section className="space-y-4 rounded-xl border border-border bg-eth-bg-2 p-5">
       <h2 className="text-sm font-semibold">Public tab & page</h2>
       <label className="flex items-center justify-between gap-4 text-sm"><span><span className="block font-medium">Show arcade publicly</span><span className="text-xs text-text-3">Hide the public navigation link and arcade page.</span></span><input type="checkbox" checked={config.enabled} onChange={e=>update({enabled:e.target.checked})} className="size-4 accent-violet-300"/></label>

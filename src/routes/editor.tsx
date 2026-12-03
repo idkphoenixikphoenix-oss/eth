@@ -29,7 +29,7 @@ const editorGroups = [
     ["layout", "Layout"], ["accent", "Colors"], ["background", "Background"],
   ] },
   { label: "CONTENT", items: [
-    ["links", "Social links"], ["projects", "Projects"], ["community", "Community"],
+    ["links", "Social links"], ["projects", "Projects"], ["community", "Community"], ["usernames", "Username slots"],
   ] },
   { label: "EXPERIENCE", items: [
     ["music", "Music"], ["sounds", "Sound design"], ["cursor", "Cursor"], ["effects", "Visual effects"], ["animation", "Animation"],
@@ -43,7 +43,7 @@ const editorCategoryLabels: Record<EditorCategory, string> = {
   identity: "Identity", avatar: "Avatar", banner: "Banner", bio: "About me",
   status: "Status", skills: "Skills", privacy: "Privacy", layout: "Layout",
   accent: "Colors", background: "Background", links: "Social links",
-  projects: "Projects", community: "Community", music: "Music",
+  projects: "Projects", community: "Community", usernames: "Username slots", music: "Music",
   sounds: "Sound design", cursor: "Cursor", effects: "Visual effects",
   animation: "Animation", preview: "Preview", backup: "Backup & tools",
 };
@@ -230,6 +230,10 @@ function Editor() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [uploading, setUploading] = useState("");
+  const [usernameSlots, setUsernameSlots] = useState<{ id: string; username: string; is_public: number }[]>([]);
+  const [usernameSlotLimit, setUsernameSlotLimit] = useState(3);
+  const [newSlotUsername, setNewSlotUsername] = useState("");
+  const [slotBusy, setSlotBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -264,6 +268,34 @@ function Editor() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/member/usernames", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json() as { slots?: { id: string; username: string; is_public: number }[]; limit?: number };
+        if (!response.ok) throw new Error("Could not load username slots.");
+        if (active) { setUsernameSlots(data.slots ?? []); setUsernameSlotLimit(data.limit ?? 3); }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  async function updateUsernameSlot(action: "claim" | "release" | "visibility", slot?: { id: string; is_public: number }) {
+    if (slotBusy) return;
+    setSlotBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/member/usernames", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action === "claim" ? { action, username: newSlotUsername } : action === "release" ? { action, id: slot?.id } : { action, id: slot?.id, isPublic: !slot?.is_public }) });
+      const data = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Could not update username slot.");
+      const refreshed = await fetch("/api/member/usernames", { cache: "no-store" });
+      const current = await refreshed.json() as { slots?: { id: string; username: string; is_public: number }[]; limit?: number };
+      setUsernameSlots(current.slots ?? []); setUsernameSlotLimit(current.limit ?? usernameSlotLimit);
+      if (action === "claim") setNewSlotUsername("");
+      setNotice(action === "claim" ? "Username claimed." : action === "release" ? "Username released." : "Visibility updated.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update username slot."); }
+    finally { setSlotBusy(false); }
+  }
 
   async function copyValue(value: string) {
     try {
@@ -847,7 +879,15 @@ function Editor() {
                 <div className="flex flex-wrap gap-2"><ToolButton label="Quick fade" onClick={()=>updateCustomization({entrance:"fade",entranceDuration:400,entranceDelay:0})} /><ToolButton label="Slow rise" onClick={()=>updateCustomization({entrance:"rise",entranceDuration:1100,entranceDelay:100})} /><ToolButton label="Instant" onClick={()=>updateCustomization({entrance:"none",entranceDuration:250,entranceDelay:0})} /><ToolButton label="Snappy 300ms" onClick={()=>updateCustomization({entranceDuration:300,entranceDelay:0})} /><ToolButton label="Smooth 650ms" onClick={()=>updateCustomization({entranceDuration:650,entranceDelay:0})} /><ToolButton label="Slow 1200ms" onClick={()=>updateCustomization({entranceDuration:1200,entranceDelay:0})} /><ToolButton label="Delayed 300ms" onClick={()=>updateCustomization({entranceDelay:300})} /><ToolButton label="Delayed 600ms" onClick={()=>updateCustomization({entranceDelay:600})} /><ToolButton label="Replay animation" onClick={()=>setPreviewReplayKey((key)=>key+1)} /><ToolButton label="Copy animation config" onClick={()=>void copyValue(JSON.stringify({entrance:draft.customization?.entrance??"fade",duration:draft.customization?.entranceDuration??650,delay:draft.customization?.entranceDelay??0},null,2))} /><ToolButton label="Reset timing" onClick={()=>updateCustomization({entranceDuration:650,entranceDelay:0})} /><ToolButton label="Fade 400ms" onClick={()=>updateCustomization({entrance:"fade",entranceDuration:400,entranceDelay:0})} /><ToolButton label="Glitch 500ms" onClick={()=>updateCustomization({entrance:"glitch",entranceDuration:500,entranceDelay:0})} /><ToolButton label="Reset animation" onClick={()=>{updateCustomization({entrance:"fade",entranceDuration:650,entranceDelay:0});setPreviewReplayKey((key)=>key+1);}} /></div>
               </EditorPanel>}
 
-              {activeCategory === "preview" && <EditorPanel title="Responsive preview" description="Check how your profile reads at different screen sizes before publishing.">
+              {activeCategory === "usernames" && <EditorPanel title="Username slots" description="Claim extra handles for your place in the OG username community. Each claimed username is reserved to your account.">
+              <div className="rounded-lg border border-border bg-white/[0.025] p-3"><div className="flex items-center justify-between text-xs"><span className="text-text-2">Claimed usernames</span><span className="font-mono tabular-nums text-foreground">{usernameSlots.length} / {usernameSlotLimit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-[#94A6F4] transition-all" style={{ width: `${Math.min(100, usernameSlots.length / Math.max(1, usernameSlotLimit) * 100)}%` }} /></div></div>
+              <div className="flex gap-2"><input value={newSlotUsername} onChange={(event) => setNewSlotUsername(event.target.value)} placeholder="username to claim" maxLength={20} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background/60 px-3 text-sm outline-none focus:border-white/20" /><button type="button" disabled={slotBusy || !newSlotUsername.trim() || usernameSlots.length >= usernameSlotLimit} onClick={() => void updateUsernameSlot("claim")} className="h-9 rounded-lg bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40">Claim</button></div>
+              <p className="text-[11px] leading-relaxed text-text-3">2–20 letters, numbers or underscores. Usernames are unique across primary profiles and all claimed slots. Your primary profile username does not use an extra slot.</p>
+              <div className="space-y-2">{usernameSlots.map((slot) => <div key={slot.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2"><span className="min-w-0 flex-1 truncate font-mono text-sm">@{slot.username}</span><button type="button" disabled={slotBusy} onClick={() => void updateUsernameSlot("visibility", slot)} className="rounded-md border border-border px-2 py-1 text-[10px] text-text-2">{slot.is_public ? "Shown" : "Hidden"}</button><button type="button" disabled={slotBusy} onClick={() => void updateUsernameSlot("release", slot)} className="rounded-md px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10">Release</button></div>)}
+              {!usernameSlots.length && <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-xs text-text-3">No extra usernames claimed yet.</p>}</div>
+              <p className="text-[10px] text-text-3">You can control which claimed usernames appear on your public profile. Your current allowance is set by ETH staff.</p>
+            </EditorPanel>}
+            {activeCategory === "preview" && <EditorPanel title="Responsive preview" description="Check how your profile reads at different screen sizes before publishing.">
                 <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={device==="desktop"} onClick={()=>{setDevice("desktop");setPreviewWidth(760);}} className={cn("rounded-lg border p-4 text-center",device==="desktop"?"border-[#758DEB]/50 bg-[#758DEB]/[0.08]":"border-border")}><Monitor className="mx-auto mb-2 size-5"/><span className="text-xs">Desktop</span></button><button type="button" aria-pressed={device==="mobile"} onClick={()=>{setDevice("mobile");setPreviewWidth(380);}} className={cn("rounded-lg border p-4 text-center",device==="mobile"?"border-[#758DEB]/50 bg-[#758DEB]/[0.08]":"border-border")}><Smartphone className="mx-auto mb-2 size-5"/><span className="text-xs">Mobile</span></button></div>
                 <label className="block text-xs text-text-2">Viewport width <span className="float-right font-mono text-text-3">{device==="mobile"?Math.min(previewWidth,430):previewWidth}px</span><input type="range" min={device==="mobile"?320:600} max={device==="mobile"?430:1440} step="10" value={previewWidth} onChange={(event)=>setPreviewWidth(Number(event.target.value))} className="mt-2 w-full accent-white" /></label>
                 <div className="flex flex-wrap gap-2">{[[320,"Small phone"],[375,"Phone"],[430,"Large phone"],[768,"Tablet"],[1024,"Laptop"],[1440,"Desktop"]].map(([width,label])=><ToolButton key={width} label={label as string} onClick={()=>{setPreviewWidth(width as number);setDevice((width as number)<=430?"mobile":"desktop");}} />)}</div>

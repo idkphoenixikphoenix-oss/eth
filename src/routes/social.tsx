@@ -61,6 +61,7 @@ function SocialPage() {
   const [postFile, setPostFile] = useState<File | null>(null)
   const [storyFile, setStoryFile] = useState<File | null>(null)
   const [storyCaption, setStoryCaption] = useState('')
+  const [storyAudience, setStoryAudience] = useState<'public' | 'close_friends'>('public')
   const [storyIndex, setStoryIndex] = useState<number | null>(null)
   const [commentPost, setCommentPost] = useState<string | null>(null)
   const [comments, setComments] = useState<Comment[]>([])
@@ -181,8 +182,8 @@ function SocialPage() {
     setBusy(true); setNotice('')
     try {
       const mediaAssetId = await uploadImage(storyFile)
-      await socialAction({ action: 'create_story', body: storyCaption.trim(), mediaAssetId })
-      setStoryFile(null); setStoryCaption('')
+      await socialAction({ action: 'create_story', body: storyCaption.trim(), mediaAssetId, audience: storyAudience })
+      setStoryFile(null); setStoryCaption(''); setStoryAudience('public')
       if (storyInput.current) storyInput.current.value = ''
       await loadHome()
     } catch (cause) { showError(cause) } finally { setBusy(false) }
@@ -251,7 +252,7 @@ function SocialPage() {
               {storiesByPerson.map((group, index) => { const first = group[0]; return <button key={first.accountId ?? first.username} onClick={() => { setStoryIndex(index); void socialAction({ action: 'view_story', storyId: first.id }).catch(() => undefined) }} className="group flex w-[66px] shrink-0 flex-col items-center gap-2 text-center"><span className="rounded-full bg-gradient-to-tr from-fuchsia-500 via-orange-400 to-amber-300 p-[2px]"><span className="block rounded-full bg-black p-[2px]">{avatar(first, 'size-[54px]')}</span></span><span className="w-full truncate text-[10px] text-white/65">{first.username === home.me.username ? 'You' : first.displayName}</span></button> })}
             </div>
             <input ref={storyInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" onChange={event => setStoryFile(event.target.files?.[0] ?? null)} />
-            {storyFile && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white/[.04] p-3"><span className="min-w-0 flex-1 truncate text-xs">{storyFile.name}</span><input value={storyCaption} onChange={event => setStoryCaption(event.target.value)} maxLength={180} placeholder="Add a caption…" className="min-w-[120px] flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs outline-none" /><button disabled={busy} onClick={() => void createStory()} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{busy ? 'Posting…' : 'Share story'}</button><button onClick={() => setStoryFile(null)} aria-label="Cancel story"><X className="size-4" /></button></div>}
+            {storyFile && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white/[.04] p-3"><span className="min-w-0 flex-1 truncate text-xs">{storyFile.name}</span><input value={storyCaption} onChange={event => setStoryCaption(event.target.value)} maxLength={180} placeholder="Add a caption…" className="min-w-[120px] flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs outline-none" /><select value={storyAudience} onChange={event => setStoryAudience(event.target.value as 'public' | 'close_friends')} aria-label="Story audience" className="h-8 rounded-lg border border-white/10 bg-black px-2 text-[10px]"><option value="public">Everyone</option><option value="close_friends">Close Friends</option></select><button disabled={busy} onClick={() => void createStory()} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{busy ? 'Posting…' : 'Share story'}</button><button onClick={() => setStoryFile(null)} aria-label="Cancel story"><X className="size-4" /></button></div>}
           </div>
 
           {tab === 'feed' ? <div className="space-y-4">

@@ -147,7 +147,7 @@ export const Route = createFileRoute('/api/platform')({
           const title=typeof body.title==='string'?body.title.trim().slice(0,40):''
           const storyIds=Array.isArray(body.storyIds)?[...new Set(body.storyIds.filter((x):x is string=>typeof x==='string'))].slice(0,20):[]
           if (title.length<1||!storyIds.length) return json({error:'Choose a title and at least one story.'},400)
-          const stories=await db.prepare('SELECT id,media_asset_id,caption,created_at FROM eth_social_stories WHERE account_id=? AND id IN ('+storyIds.map(()=>'?').join(',')+')').bind(account.id,...storyIds).all<{id:string;media_asset_id:string;caption:string;created_at:number}>()
+          const stories=await db.prepare('SELECT id,media_asset_id,caption,created_at FROM eth_social_stories WHERE account_id=? AND audience='public' AND id IN ('+storyIds.map(()=>'?').join(',')+')').bind(account.id,...storyIds).all<{id:string;media_asset_id:string;caption:string;created_at:number}>()
           if ((stories.results ?? []).length!==storyIds.length) return json({error:'One or more stories are unavailable.'},404)
           const id=crypto.randomUUID()
           await db.prepare('INSERT INTO eth_story_highlights (id,account_id,title,cover_asset_id,created_at) VALUES (?,?,?,?,?)').bind(id,account.id,title,stories.results?.[0]?.media_asset_id ?? null,now).run()

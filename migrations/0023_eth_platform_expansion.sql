@@ -172,3 +172,20 @@ CREATE TABLE IF NOT EXISTS eth_arcade_achievements (
   PRIMARY KEY (account_id, achievement_id)
 );
 CREATE INDEX IF NOT EXISTS eth_arcade_achievements_account_idx ON eth_arcade_achievements(account_id, unlocked_at DESC);
+
+CREATE TABLE IF NOT EXISTS eth_social_collections (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+  UNIQUE(account_id, name)
+);
+CREATE INDEX IF NOT EXISTS eth_social_collections_account_idx ON eth_social_collections(account_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS eth_social_collection_posts (
+  collection_id TEXT NOT NULL REFERENCES eth_social_collections(id) ON DELETE CASCADE,
+  post_id TEXT NOT NULL REFERENCES eth_social_posts(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+  PRIMARY KEY (collection_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS eth_social_collection_posts_account_idx ON eth_social_collection_posts(account_id, collection_id, created_at DESC);

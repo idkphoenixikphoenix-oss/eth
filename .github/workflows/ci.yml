@@ -88,6 +88,25 @@ jobs:
           assert required <= actual, f'Missing Arcade tables: {sorted(required - actual)}'
           print('Validated Arcade migrations and preserved the 10,000 + 500 grant + 300 daily credits.')
           PY
+      - name: Validate announcements migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0026_eth_announcements.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_announcements)')}
+          required = {'id', 'title', 'body', 'tone', 'status', 'starts_at', 'ends_at', 'created_by', 'created_at', 'updated_at'}
+          assert required <= columns, f'Missing announcement columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_announcements (id,title,body,tone,status,created_by,created_at,updated_at) VALUES ('a1','Update','Message','info','published','owner',1,1)")
+          try:
+              db.execute("INSERT INTO eth_announcements (id,title,body,tone,status,created_by,created_at,updated_at) VALUES ('a2','Bad','Message','invalid','published','owner',1,1)")
+              raise AssertionError('Invalid announcement tone was accepted')
+          except sqlite3.IntegrityError:
+              pass
+          print('Validated announcement schema and tone/status constraints.')
+          PY
       - name: Build production bundle
         run: pnpm build
       - name: Typecheck

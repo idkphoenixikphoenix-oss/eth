@@ -201,6 +201,12 @@ function ProfileHighlights({ m }: { m: Member }) {
   return <section className="mt-8"><div className="mb-3 flex items-center justify-between"><h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Story highlights</h2><span className="text-[10px] text-text-3">{highlights.length} collections</span></div><div className="flex gap-3 overflow-x-auto pb-2">{highlights.map(highlight=><a key={highlight.id} href={highlight.items[0] ? '/api/media/' + highlight.items[0].mediaAssetId : '#'} target="_blank" rel="noopener noreferrer" className="group w-20 shrink-0 text-center">{highlight.items[0]&&<span className="block rounded-full bg-gradient-to-tr from-fuchsia-500 via-orange-400 to-amber-300 p-[2px]"><img src={'/api/media/'+highlight.items[0].mediaAssetId} alt="" className="aspect-square w-full rounded-full border-2 border-black object-cover transition group-hover:scale-[1.03]"/></span>}<span className="mt-2 block truncate text-[10px] text-text-2">{highlight.title}</span><span className="block text-[9px] text-text-3">{highlight.items.length} stories</span></a>)}</div></section>
 }
 
+function ProfileGallery({ m }: { m: Member }) {
+  const images = m.customization?.galleryImages ?? []
+  if (m.customization?.showGallery === false || !images.length) return null
+  return <section className="mt-8"><div className="mb-3 flex items-center justify-between"><h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Gallery</h2><span className="text-[10px] text-text-3">{images.length} photos</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{images.map((src,index)=><a key={src} href={src} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-lg border border-border bg-white/[.025]"><img src={cdn(src,800)} alt={`Gallery photo ${index+1} from ${m.displayName}`} loading="lazy" className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.035]"/></a>)}</div></section>
+}
+
 function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {
   if (m.customization?.showLinks === false) return null
   if (variant === 'icons') {
@@ -563,7 +569,7 @@ function DefaultLayout({ m }: { m: Member }) {
         <div className="my-6 h-px bg-border" />
         <Reactions m={m} />
       </div>
-      <ProfileHighlights m={m} />
+      <ProfileHighlights m={m} />\n      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section

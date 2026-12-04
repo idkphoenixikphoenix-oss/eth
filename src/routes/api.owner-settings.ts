@@ -377,10 +377,15 @@ export const Route = createFileRoute("/api/owner-settings")({
             const [target] = await db.select({ id: accounts.id, username: accounts.username, displayName: accounts.displayName })
               .from(accounts).where(sql`lower(${accounts.username}) = ${username}`).limit(1);
             if (!target) return json({ error: "No ETH member was found with that username." }, 404);
+            const grantId = crypto.randomUUID();
             await db.batch([
-              db.insert(arcadeGrants).values({ id: crypto.randomUUID(), accountId: target.id, amount, grantedBy: actor }),
+              db.insert(arcadeGrants).values({ id: grantId, accountId: target.id, amount, grantedBy: actor }),
               db.insert(ownerAuditLog).values({ actor, action: "arcade.credits.grant", details: { accountId: target.id, username: target.username, amount } }),
             ]);
+            const rawDb = (env as unknown as { DB?: { prepare(query: string): { bind(...values: unknown[]): { run(): Promise<unknown> } } } }).DB;
+            if (!rawDb) return json({ error: "Database wallet binding is unavailable." }, 503);
+            await rawDb.prepare("INSERT INTO eth_arcade_wallets (account_id,balance,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET balance=eth_arcade_wallets.balance+excluded.balance-10000,updated_at=excluded.updated_at").bind(target.id,10000+amount,Date.now()).run();
+            await rawDb.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'admin_grant',?,?)").bind(crypto.randomUUID(),target.id,amount,"Owner credit grant",Date.now()).run();
             return json({ ok: true, member: { username: target.username, displayName: target.displayName }, amount });
           }
           if (body.action === "comment-moderate") {

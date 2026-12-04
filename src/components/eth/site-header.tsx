@@ -11,6 +11,7 @@ const nav = [
   { to: '/toolkit', label: 'Toolkit' },
   { to: '/communities', label: 'Communities' },
   { to: '/saved', label: 'Saved' },
+  { to: '/highlights', label: 'Highlights' },
   { to: '/settings', label: 'Settings' },
 ] as const
 

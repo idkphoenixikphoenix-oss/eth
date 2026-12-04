@@ -30,7 +30,7 @@ async function memberForAccount(accountId: string) {
 async function ownedSocialMedia(accountId: string, assetId: string | null, category = 'social') {
   if (!assetId) return true
   if (!/^[0-9a-f-]{36}$/i.test(assetId)) return false
-  const mediaFilter = category === 'social_message' ? "(content_type LIKE 'image/%' OR content_type LIKE 'audio/%')" : "content_type LIKE 'image/%'"
+  const mediaFilter = category === 'social_message' ? "(content_type LIKE 'image/%' OR content_type LIKE 'audio/%' OR content_type LIKE 'video/%')" : "content_type LIKE 'image/%'"
   const asset = await database().prepare(
     'SELECT id FROM media_assets WHERE id = ? AND owner_account_id = ? AND category = ? AND ' + mediaFilter + ' LIMIT 1'
   ).bind(assetId, accountId, category).first<{ id: string }>()

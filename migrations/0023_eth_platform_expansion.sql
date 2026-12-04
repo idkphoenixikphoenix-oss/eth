@@ -164,3 +164,11 @@ ALTER TABLE eth_social_messages ADD COLUMN pinned_at INTEGER;
 ALTER TABLE eth_social_messages ADD COLUMN parent_id TEXT;
 ALTER TABLE eth_social_messages ADD COLUMN forwarded_from_id TEXT;
 CREATE INDEX IF NOT EXISTS eth_social_messages_pinned_idx ON eth_social_messages(conversation_id, pinned_at);
+
+CREATE TABLE IF NOT EXISTS eth_arcade_achievements (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  achievement_id TEXT NOT NULL,
+  unlocked_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+  PRIMARY KEY (account_id, achievement_id)
+);
+CREATE INDEX IF NOT EXISTS eth_arcade_achievements_account_idx ON eth_arcade_achievements(account_id, unlocked_at DESC);

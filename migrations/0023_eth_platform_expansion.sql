@@ -189,3 +189,13 @@ CREATE TABLE IF NOT EXISTS eth_social_collection_posts (
   PRIMARY KEY (collection_id, post_id)
 );
 CREATE INDEX IF NOT EXISTS eth_social_collection_posts_account_idx ON eth_social_collection_posts(account_id, collection_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS eth_social_message_requests (
+  conversation_id TEXT PRIMARY KEY REFERENCES eth_social_conversations(id) ON DELETE CASCADE,
+  sender_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  recipient_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined')),
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
+);
+CREATE INDEX IF NOT EXISTS eth_social_message_requests_recipient_idx ON eth_social_message_requests(recipient_id, status, created_at DESC);

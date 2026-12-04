@@ -74,6 +74,8 @@ function Dashboard() {
             { title: 'Member management', description: 'Search accounts, review status and manage access.', href: '/owner/members' },
             { title: 'Profile management', description: 'Review and update member profiles.', href: '/owner/profiles' },
             { title: 'Reports & moderation', description: 'Review reports and moderation decisions.', href: '/owner/community' },
+            { title: 'Member appeals', description: 'Review appeals and send member-facing decisions.', href: '/owner/appeals' },
+            { title: 'Announcements', description: 'Publish platform updates and scheduled notices.', href: '/owner/announcements' },
             { title: 'Platform analytics', description: 'Inspect member growth and engagement.', href: '/owner/tools/analytics' },
             { title: 'Audit log', description: 'Review administrative actions and changes.', href: '/owner/tools/audit' },
             { title: 'Media library', description: 'Inspect stored assets and manage uploads.', href: '/owner/tools/media' },

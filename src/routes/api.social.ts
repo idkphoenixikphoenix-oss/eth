@@ -97,13 +97,14 @@ export const Route = createFileRoute('/api/social')({
               ORDER BY s.created_at DESC LIMIT 100
             `).bind(account.id, now, account.id, account.id, account.id, account.id).all<Record<string, unknown>>(),
             db.prepare(`
-              SELECT p.id, p.body, p.media_asset_id AS mediaAssetId, p.created_at AS createdAt,
+              SELECT p.id, p.body, p.media_asset_id AS mediaAssetId, ma.content_type AS mediaContentType, p.created_at AS createdAt,
                      a.id AS accountId, ep.username, ep.display_name AS displayName,
                      ep.avatar_url AS avatarUrl, ep.accent,
                      (SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id = p.id) AS likes,
                      (SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id = p.id) AS comments,
                      EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id = p.id AND r.account_id = ?) AS liked
               FROM eth_social_posts p
+              LEFT JOIN media_assets ma ON ma.id = p.media_asset_id
               JOIN accounts a ON a.id = p.account_id
               JOIN profiles pr ON pr.account_id = a.id
               JOIN eth_profiles ep ON ep.id = pr.id

@@ -59,7 +59,7 @@ export const Route = createFileRoute('/api/platform')({
           return json({ posts: rows.results ?? [], mode: view })
         }
         if (view === 'communities') {
-          const rows = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.created_at AS createdAt,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members,EXISTS(SELECT 1 FROM eth_community_members mine WHERE mine.community_id=c.id AND mine.account_id=?) AS joined FROM eth_communities c WHERE c.visibility IN ('public','private') ORDER BY members DESC,c.created_at DESC LIMIT 100").bind(account.id,account.id).all<Record<string,unknown>>()
+          const rows = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.created_at AS createdAt,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members,EXISTS(SELECT 1 FROM eth_community_members mine WHERE mine.community_id=c.id AND mine.account_id=?) AS joined FROM eth_communities c WHERE c.visibility IN ('public','private') ORDER BY members DESC,c.created_at DESC LIMIT 100").bind(account.id).all<Record<string,unknown>>()
           return json({ communities: rows.results ?? [] })
         }
         if (view === 'community') {

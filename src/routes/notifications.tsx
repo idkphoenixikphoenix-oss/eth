@@ -16,10 +16,18 @@ type Notification = {
 
 function notificationText(item: Notification) {
   const actor = item.actorName || (item.actorUsername ? '@' + item.actorUsername : 'A member')
-  if (item.type === 'new_follower') return actor + ' started following you.'
-  if (item.type === 'profile_updated') return actor + ' updated their profile.'
-  if (item.type === 'new_project') return actor + ' published a new project.'
-  return actor + ' sent you an update.'
+  switch (item.type) {
+    case 'new_follower': return actor + ' started following you.'
+    case 'profile_updated': return actor + ' updated their profile.'
+    case 'new_project': return actor + ' published a new project.'
+    case 'new_comment': return actor + ' commented on your profile.'
+    case 'mention': return actor + ' mentioned you.'
+    case 'reaction': return actor + ' reacted to your profile.'
+    case 'message': return actor + ' sent you a message.'
+    case 'community': return actor + ' shared an update in a community.'
+    case 'story_reply': return actor + ' replied to your story.'
+    default: return actor + ' sent you an update.'
+  }
 }
 
 function NotificationsPage() {
@@ -75,7 +83,7 @@ function NotificationsPage() {
           <div className="min-w-0 flex-1">
             <p className="text-sm text-foreground">{notificationText(item)}</p>
             <p className="mt-1 font-mono text-[10px] text-text-3">{new Date(item.createdAt).toLocaleString()}</p>
-            {(item.actorUsername || item.profileUsername) && <Link to="/$username" params={{ username: item.actorUsername || item.profileUsername! }} className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">View profile</Link>}
+            {item.type === 'message' ? <Link to="/social" className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">Open messages</Link> : item.type === 'community' ? <Link to="/communities" className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">Open communities</Link> : item.type === 'story_reply' ? <Link to="/social" className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">Open Social</Link> : (item.actorUsername || item.profileUsername) ? <Link to="/$username" params={{ username: item.actorUsername || item.profileUsername! }} className="mt-2 inline-block text-xs text-text-2 underline underline-offset-4">View profile</Link> : null}
           </div>
         </div>)}
       </div>

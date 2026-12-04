@@ -816,8 +816,6 @@ export async function changePassword(request: Request) {
         .bind(passwordHash, account.id),
       db.prepare("UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE account_id = ? AND id <> ? AND revoked_at IS NULL")
         .bind(account.id, account.session_id),
-      db.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)")
-        .bind(crypto.randomUUID(), account.email, "account.password.change", JSON.stringify({ accountId: account.id, otherSessionsRevoked: true }), Date.now(), account.id),
     ]);
     return json({ ok: true, message: "Password updated. Other active sessions were signed out." });
   } catch (error) {

@@ -156,6 +156,11 @@ const allowedAudioTypes = new Map([
   ],
 ]);
 
+const allowedVideoTypes = new Map([
+  ["video/mp4", { extension: "mp4", signature: (b: Uint8Array) => b.length >= 12 && String.fromCharCode(...b.slice(4, 8)) === "ftyp" }],
+  ["video/webm", { extension: "webm", signature: (b: Uint8Array) => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 }],
+]);
+
 const uuid = () => crypto.randomUUID();
 
 export const Route = createFileRoute("/api/member/media")({
@@ -269,15 +274,16 @@ export const Route = createFileRoute("/api/member/media")({
           }
           const mime = file.type.toLowerCase();
           const isMessageAudio = category === 'social_message' && mime.startsWith('audio/')
+          const isMessageVideo = category === 'social_message' && mime.startsWith('video/')
           const format = isMusic || isMessageAudio
             ? allowedAudioTypes.get(mime)
-            : allowedTypes.get(mime);
+            : isMessageVideo ? allowedVideoTypes.get(mime) : allowedTypes.get(mime);
           if (!format)
             return json(
               {
                 error: isMusic || isMessageAudio
                   ? "Use MP3, M4A, AAC, WAV, OGG, FLAC, or WebM audio."
-                  : "Use a PNG, JPG, WebP, GIF, or AVIF image.",
+                  : isMessageVideo ? "Use an MP4 or WebM video." : "Use a PNG, JPG, WebP, GIF, or AVIF image.",
               },
               400,
             );

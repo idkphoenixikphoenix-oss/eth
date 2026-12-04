@@ -272,7 +272,8 @@ export const Route = createFileRoute('/api/social')({
           try { messagePolicy = JSON.parse(preferences?.preferences ?? '{}').privacy?.allowMessagesFrom ?? 'everyone' } catch { messagePolicy = 'everyone' }
           if (messagePolicy === 'nobody') return json({ error: 'This member is not accepting message requests.' }, 403)
           if (messagePolicy === 'following') {
-            const follows = await db.prepare('SELECT 1 AS found FROM eth_profile_follows WHERE follower_id = ? AND profile_id = ? LIMIT 1').bind(account.id, target.profileId).first<{ found: number }>()
+            const senderProfile = await db.prepare('SELECT ep.id AS profileId FROM profiles p JOIN eth_profiles ep ON ep.id = p.id WHERE p.account_id = ? LIMIT 1').bind(account.id).first<{ profileId: string }>()
+            const follows = senderProfile ? await db.prepare('SELECT 1 AS found FROM eth_profile_follows WHERE follower_id = ? AND profile_id = ? LIMIT 1').bind(target.id, senderProfile.profileId).first<{ found: number }>() : null
             if (!follows) return json({ error: 'This member only accepts messages from people they follow.' }, 403)
           }
           const existing = await db.prepare(`

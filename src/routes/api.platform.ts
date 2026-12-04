@@ -91,6 +91,10 @@ export const Route = createFileRoute('/api/platform')({
           ])
           return json({ highlights: (highlights.results ?? []).map(h=>({...h,items:(items.results ?? []).filter(i=>i.highlightId===h.id)})), stories:stories.results ?? [] })
         }
+        if (view === 'sessions') {
+          const rows = await db.prepare('SELECT id,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt FROM sessions WHERE account_id=? ORDER BY created_at DESC LIMIT 20').bind(account.id).all<Record<string,unknown>>()
+          return json({sessions:(rows.results ?? []).map(row=>({...row,current:row.id===account.session_id}))})
+        }
         if (view === 'arcade') {
           const [claims,transactions] = await Promise.all([
             db.prepare('SELECT claim_date AS claimDate,amount FROM eth_arcade_daily_claims WHERE account_id=? ORDER BY claim_date DESC LIMIT 8').bind(account.id).all<Record<string,unknown>>(),
@@ -240,6 +244,16 @@ export const Route = createFileRoute('/api/platform')({
           const pollId=String(body.pollId ?? ''), index=Number(body.optionIndex), poll=await db.prepare('SELECT p.options,p.closes_at FROM eth_community_polls p JOIN eth_community_members m ON m.community_id=p.community_id AND m.account_id=? WHERE p.id=?').bind(account.id,pollId).first<{options:string;closes_at:number|null}>(), options=parseJson(poll?.options,[]) as unknown[]
           if (!poll||!Number.isInteger(index)||index<0||index>=options.length||(poll.closes_at&&poll.closes_at<=now)) return json({error:'Poll is closed or unavailable.'},400)
           await db.prepare('INSERT INTO eth_community_poll_votes (poll_id,account_id,option_index,created_at) VALUES (?,?,?,?) ON CONFLICT(poll_id,account_id) DO UPDATE SET option_index=excluded.option_index,created_at=excluded.created_at').bind(pollId,account.id,index,now).run()
+          return json({ok:true})
+        }
+        if (action==='revoke_session' || action==='revoke_other_sessions') {
+          if (action==='revoke_other_sessions') {
+            await db.prepare('UPDATE sessions SET revoked_at=? WHERE account_id=? AND id<>? AND revoked_at IS NULL').bind(new Date(now).toISOString(),account.id,account.session_id).run()
+          } else {
+            const id=String(body.sessionId ?? '')
+            if (!id||id===account.session_id) return json({error:'Use sign out to end your current session.'},400)
+            await db.prepare('UPDATE sessions SET revoked_at=? WHERE id=? AND account_id=? AND revoked_at IS NULL').bind(new Date(now).toISOString(),id,account.id).run()
+          }
           return json({ok:true})
         }
         if (action==='daily_reward') {

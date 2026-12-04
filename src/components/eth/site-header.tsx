@@ -55,6 +55,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
     { label: 'Arcade', detail: 'Games and demo credits', to: '/arcade' },
     { label: 'Saved posts', detail: 'Your private reading list', to: '/saved' },
     { label: 'Story highlights', detail: 'Your saved story collections', to: '/highlights' },
+    { label: 'Recently viewed', detail: 'Profiles you opened recently', to: '/recent' },
     { label: 'Notifications', detail: 'Mentions and account activity', to: '/notifications' },
     { label: 'Settings', detail: 'Privacy, profile and notifications', to: '/settings' },
     { label: 'Profile editor', detail: 'Customize your ETH profile', to: '/editor' },

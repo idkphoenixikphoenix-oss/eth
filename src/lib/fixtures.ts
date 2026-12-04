@@ -84,6 +84,7 @@ export type ProfileCustomization = {
   showStatus?: boolean;
   showReactions?: boolean;
   showDiscordWidget?: boolean;
+  showHighlights?: boolean;
   showActivity?: boolean;
   showOnline?: boolean;
   showProfileViews?: boolean;
@@ -139,6 +140,7 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   showStatus: true,
   showReactions: true,
   showDiscordWidget: true,
+  showHighlights: true,
   showActivity: true,
   showOnline: true,
   showProfileViews: true,

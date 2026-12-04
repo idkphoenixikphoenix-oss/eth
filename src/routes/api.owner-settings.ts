@@ -430,8 +430,10 @@ export const Route = createFileRoute("/api/owner-settings")({
             const winners = entries.results ?? [];
             const shares = winners.length === 1 ? [1] : winners.length === 2 ? [0.7,0.3] : [0.6,0.3,0.1];
             const now = Date.now();
+            // Claim completion exactly once before calculating and issuing prizes.
+            const claimed = await raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled') RETURNING id").bind(now,id).first<{id:string}>();
+            if (!claimed) return json({ error: "This tournament has already been closed." }, 409);
             const statements: RawStatement[] = [
-              raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled')").bind(now,id),
               raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),actor,"arcade.tournament.close",JSON.stringify({tournamentId:id,winners:winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])}))}),now),
             ];
             const payouts = winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])})).filter(item=>item.prize>0);

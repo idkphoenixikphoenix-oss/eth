@@ -8,7 +8,8 @@ export const Route = createFileRoute('/owner/announcements')({
 })
 
 type Announcement = { id: string; title: string; body: string; tone: 'info'|'success'|'warning'; status: 'draft'|'published'|'archived'; startsAt: number|null; endsAt: number|null; createdAt: number; updatedAt: number }
-const emptyDraft = { id: '', title: '', body: '', tone: 'info' as const, status: 'draft' as const, startsAt: '', endsAt: '' }
+type AnnouncementDraft = { id: string; title: string; body: string; tone: 'info'|'success'|'warning'; status: 'draft'|'published'; startsAt: string; endsAt: string }
+const emptyDraft: AnnouncementDraft = { id: '', title: '', body: '', tone: 'info', status: 'draft', startsAt: '', endsAt: '' }
 
 function toLocal(value: number|null) {
   if (!value) return ''
@@ -18,7 +19,7 @@ function toLocal(value: number|null) {
 
 function AnnouncementsPage() {
   const [items, setItems] = useState<Announcement[]>([])
-  const [draft, setDraft] = useState(emptyDraft)
+  const [draft, setDraft] = useState<AnnouncementDraft>(emptyDraft)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')

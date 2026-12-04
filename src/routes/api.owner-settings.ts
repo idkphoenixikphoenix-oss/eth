@@ -86,6 +86,18 @@ export const Route = createFileRoute("/api/owner-settings")({
               checkedAt: new Date().toISOString(),
             });
           }
+          if (action === "arcade-grants") {
+            const rows = await db.select({
+              id: arcadeGrants.id,
+              username: accounts.username,
+              displayName: accounts.displayName,
+              amount: arcadeGrants.amount,
+              grantedBy: arcadeGrants.grantedBy,
+              createdAt: arcadeGrants.createdAt,
+            }).from(arcadeGrants).innerJoin(accounts, eq(arcadeGrants.accountId, accounts.id))
+              .orderBy(desc(arcadeGrants.createdAt)).limit(100);
+            return json({ grants: rows });
+          }
           if (action === "audit") {
             const rows = await db
               .select()

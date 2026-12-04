@@ -256,11 +256,11 @@ export const Route = createFileRoute('/api/social')({
           const username = String(body.username ?? '').trim().replace(/^@/, '').toLowerCase()
           if (!/^[a-z0-9_]{2,20}$/.test(username)) return json({ error: 'Enter a valid member username.' }, 400)
           const target = await db.prepare(`
-            SELECT a.id, ep.username FROM accounts a
+            SELECT a.id, ep.id AS profileId, ep.username FROM accounts a
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
             WHERE lower(ep.username) = ? AND a.account_status = 'active'
               AND ep.account_state = 'active' AND ep.visibility IN ('public','unlisted') LIMIT 1
-          `).bind(username).first<{ id: string; username: string }>()
+          `).bind(username).first<{ id: string; profileId: string; username: string }>()
           if (!target) return json({ error: 'That member could not be found.' }, 404)
           if (target.id === account.id) return json({ error: 'You cannot message yourself.' }, 400)
           if (await isBlocked(account.id, target.id)) return json({ error: 'This member is unavailable.' }, 403)

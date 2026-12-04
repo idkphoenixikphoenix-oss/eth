@@ -108,6 +108,26 @@ jobs:
                   pass
           print('Validated moderation appeal schema and category/status constraints.')
           PY
+      - name: Validate email authentication migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0028_auth_email_tokens.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_auth_email_tokens)')}
+          required = {'id', 'account_id', 'token_hash', 'purpose', 'expires_at', 'used_at', 'created_at'}
+          assert required <= columns, f'Missing email token columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('v1','acct','hash1','verify_email',9999999999999)")
+          db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('r1','acct','hash2','password_reset',9999999999999)")
+          try:
+              db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('bad','acct','hash3','other',9999999999999)")
+              raise AssertionError('Invalid email token purpose was accepted')
+          except sqlite3.IntegrityError:
+              pass
+          print('Validated email verification and password recovery token schema.')
+          PY
       - name: Validate announcements migration
         run: |
           python3 - <<'PY'

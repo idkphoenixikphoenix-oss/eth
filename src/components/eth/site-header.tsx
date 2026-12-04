@@ -9,6 +9,9 @@ const nav = [
   { to: '/members', label: 'Members' },
   { to: '/discover', label: 'Discover' },
   { to: '/toolkit', label: 'Toolkit' },
+  { to: '/communities', label: 'Communities' },
+  { to: '/saved', label: 'Saved' },
+  { to: '/settings', label: 'Settings' },
 ] as const
 
 const discordInvite = 'https://discord.gg/Zgfnu3j4h'

@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS eth_arcade_wallets (
   updated_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 
+-- Preserve existing demo credits. The grants table is named eth_arcade_grants.
 INSERT INTO eth_arcade_wallets (account_id, balance, updated_at)
 SELECT a.id,
        10000
@@ -13,7 +14,7 @@ SELECT a.id,
 FROM accounts a
 LEFT JOIN (
   SELECT account_id, SUM(amount) AS total
-  FROM arcade_grants
+  FROM eth_arcade_grants
   GROUP BY account_id
 ) g ON g.account_id = a.id
 LEFT JOIN (

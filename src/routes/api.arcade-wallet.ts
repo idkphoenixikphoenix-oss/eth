@@ -81,7 +81,7 @@ export const Route = createFileRoute('/api/arcade-wallet')({
         if (action === 'join_tournament') {
           const tournamentId=String(body.tournamentId ?? '')
           const tournament=await db.prepare("SELECT id,game,entry_fee AS entryFee,prize_pool AS prizePool,starts_at AS startsAt,ends_at AS endsAt,status FROM eth_arcade_tournaments WHERE id=?").bind(tournamentId).first<{id:string;game:string;entryFee:number;prizePool:number;startsAt:number;endsAt:number;status:string}>()
-          if (!tournament||!['scheduled','active'].includes(tournament.status)||tournament.startsAt>now||tournament.endsAt<=now) return json({error:'This tournament is not accepting entries right now.'},409)
+          if (!tournament||!['scheduled','active'].includes(tournament.status)||tournament.endsAt<=now) return json({error:'This tournament is not accepting entries right now.'},409)
           const existing=await db.prepare('SELECT 1 AS found FROM eth_arcade_tournament_entries WHERE tournament_id=? AND account_id=?').bind(tournamentId,account.id).first<{found:number}>()
           if(existing)return json({error:'You already joined this tournament.'},409)
           if(tournament.entryFee>0&&!await debit(account.id,tournament.entryFee))return json({error:'Not enough credits for the entry fee.'},409)

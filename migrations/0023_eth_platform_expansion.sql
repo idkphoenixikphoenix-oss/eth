@@ -149,3 +149,13 @@ CREATE INDEX IF NOT EXISTS eth_arcade_transactions_account_idx ON eth_arcade_tra
 
 ALTER TABLE eth_social_stories ADD COLUMN audience TEXT NOT NULL DEFAULT 'public' CHECK (audience IN ('public','close_friends'));
 CREATE INDEX IF NOT EXISTS eth_social_stories_audience_idx ON eth_social_stories(account_id, audience, expires_at);
+
+CREATE TABLE IF NOT EXISTS eth_community_join_requests (
+  community_id TEXT NOT NULL REFERENCES eth_communities(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
+  created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+  reviewed_at INTEGER,
+  PRIMARY KEY (community_id, account_id)
+);
+CREATE INDEX IF NOT EXISTS eth_community_join_requests_status_idx ON eth_community_join_requests(community_id, status, created_at);

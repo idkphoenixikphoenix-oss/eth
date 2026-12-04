@@ -88,6 +88,26 @@ jobs:
           assert required <= actual, f'Missing Arcade tables: {sorted(required - actual)}'
           print('Validated Arcade migrations and preserved the 10,000 + 500 grant + 300 daily credits.')
           PY
+      - name: Validate moderation appeals migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0027_moderation_appeals.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_moderation_appeals)')}
+          required = {'id', 'account_id', 'category', 'reference_id', 'subject', 'explanation', 'status', 'staff_response', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'}
+          assert required <= columns, f'Missing appeal columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation) VALUES ('ok','acct','account','Appeal','Detailed explanation')")
+          for column, value in [('category','invalid'), ('status','invalid')]:
+              try:
+                  db.execute(f"INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation,status) VALUES ('bad-'||?, 'acct', ?, 'Appeal', 'Detailed explanation', 'open')", (column, value))
+                  raise AssertionError(f'Invalid {column} was accepted')
+              except sqlite3.IntegrityError:
+                  pass
+          print('Validated moderation appeal schema and category/status constraints.')
+          PY
       - name: Validate announcements migration
         run: |
           python3 - <<'PY'

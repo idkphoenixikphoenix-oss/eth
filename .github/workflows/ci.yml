@@ -100,10 +100,10 @@ jobs:
           required = {'id', 'account_id', 'category', 'reference_id', 'subject', 'explanation', 'status', 'staff_response', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'}
           assert required <= columns, f'Missing appeal columns: {sorted(required - columns)}'
           db.execute("INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation) VALUES ('ok','acct','account','Appeal','Detailed explanation')")
-          for column, value in [('category','invalid'), ('status','invalid')]:
+          for category, status in [('invalid','open'), ('account','invalid')]:
               try:
-                  db.execute(f"INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation,status) VALUES ('bad-'||?, 'acct', ?, 'Appeal', 'Detailed explanation', 'open')", (column, value))
-                  raise AssertionError(f'Invalid {column} was accepted')
+                  db.execute("INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation,status) VALUES (?,?,?,?,?,?)", ('bad-' + category + status, 'acct', category, 'Appeal', 'Detailed explanation', status))
+                  raise AssertionError(f'Invalid category/status pair was accepted: {category}/{status}')
               except sqlite3.IntegrityError:
                   pass
           print('Validated moderation appeal schema and category/status constraints.')

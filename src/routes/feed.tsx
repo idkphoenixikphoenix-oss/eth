@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Bookmark, Heart, MessageCircle, Repeat2, Users } from 'lucide-react'
+import { Bookmark, Flag, Heart, MessageCircle, Repeat2, Users } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 import { SiteFooter } from '@/components/eth/site-footer'
 
@@ -8,10 +8,11 @@ export const Route = createFileRoute('/feed')({ head: () => ({ meta: [{ title: '
 type Post = { id:string; body:string; mediaAssetId:string|null; createdAt:number; username:string; displayName:string; avatarUrl:string|null; accent:string; reactions:number; comments:number; liked:number; bookmarked:number }
 async function action(url:string, body:Record<string,unknown>) { const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); const data=await response.json() as {error?:string}; if(!response.ok) throw new Error(data.error||'Action failed.') }
 function FeedPage() {
-  const [posts,setPosts]=useState<Post[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[commenting,setCommenting]=useState<string|null>(null),[draft,setDraft]=useState('')
+  const [posts,setPosts]=useState<Post[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[commenting,setCommenting]=useState<string|null>(null),[draft,setDraft]=useState(''),[reporting,setReporting]=useState<string|null>(null),[reportReason,setReportReason]=useState('Spam or misleading')
   const load=useCallback(async()=>{const r=await fetch('/api/platform?view=feed',{cache:'no-store'});const d=await r.json() as {posts?:Post[];error?:string};if(!r.ok)throw new Error(d.error||'Could not load your feed.');setPosts(d.posts??[])},[])
   useEffect(()=>{let live=true;load().catch(e=>{if(live)setError(e instanceof Error?e.message:'Could not load your feed.')}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[load])
   const run=async(id:string,kind:string)=>{if(busy)return;setBusy(id+kind);setError('');try{if(kind==='like')await action('/api/social',{action:'react',postId:id,reaction:'like'});else await action('/api/platform',{action:kind==='bookmark'?'bookmark_post':'repost_post',postId:id});await load()}catch(e){setError(e instanceof Error?e.message:'Action failed.')}finally{setBusy('')}}
+  const report=async(id:string)=>{setBusy(id+'report');try{await action('/api/platform',{action:'report',targetType:'post',targetId:id,reason:reportReason});setReporting(null);setError('Report submitted for review.')}catch(e){setError(e instanceof Error?e.message:'Could not submit report.')}finally{setBusy('')}}
   const comment=async(id:string)=>{if(!draft.trim())return;setBusy(id+'comment');try{await action('/api/social',{action:'comment',postId:id,body:draft.trim()});setDraft('');setCommenting(null);await load()}catch(e){setError(e instanceof Error?e.message:'Could not comment.')}finally{setBusy('')}}
   return <div className="flex min-h-svh flex-col"><SiteHeader/><main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 sm:px-6">
     <div className="flex items-end justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[.2em] text-text-3">Your network</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">Following</h1><p className="mt-1 text-sm text-text-3">Posts from people you follow, in chronological order.</p></div><Link to="/social" className="rounded-lg bg-foreground px-3 py-2 text-xs font-medium text-background">Create a post</Link></div>
@@ -26,8 +27,10 @@ function FeedPage() {
         <button disabled={!!busy} onClick={()=>void run(post.id,'like')} className={'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs '+(post.liked?'text-rose-300':'text-text-2 hover:text-foreground')}><Heart className="size-3.5"/>{post.reactions}</button>
         <button onClick={()=>setCommenting(commenting===post.id?null:post.id)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-text-2 hover:text-foreground"><MessageCircle className="size-3.5"/>{post.comments}</button>
         <button disabled={!!busy} onClick={()=>void run(post.id,'repost')} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-text-2 hover:text-foreground"><Repeat2 className="size-3.5"/>Repost</button>
+        <button onClick={()=>setReporting(reporting===post.id?null:post.id)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-text-3 hover:text-foreground"><Flag className="size-3.5"/>Report</button>
         <button disabled={!!busy} onClick={()=>void run(post.id,'bookmark')} className={'ml-auto inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs '+(post.bookmarked?'text-[#9eafff]':'text-text-2 hover:text-foreground')}><Bookmark className="size-3.5"/>{post.bookmarked?'Saved':'Save'}</button>
       </div>
+      {reporting===post.id&&<div className="mt-3 flex flex-wrap gap-2"><select value={reportReason} onChange={e=>setReportReason(e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-xs"><option>Spam or misleading</option><option>Harassment or bullying</option><option>Hate or threats</option><option>Sexual or violent content</option><option>Other</option></select><button onClick={()=>void report(post.id)} disabled={!!busy} className="rounded-md border border-border px-3 text-xs">Submit report</button></div>}
       {commenting===post.id&&<div className="mt-3 flex gap-2"><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void comment(post.id)}} maxLength={500} placeholder="Write a reply…" className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-white/30"/><button disabled={!draft.trim()||!!busy} onClick={()=>void comment(post.id)} className="rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40">Reply</button></div>}
     </article>)}</div>
   </main><SiteFooter/></div>

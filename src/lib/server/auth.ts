@@ -269,7 +269,7 @@ export async function currentAccount(request: Request) {
     .prepare(
       `
     SELECT a.id, a.email, a.username, a.display_name, a.role, a.account_status,
-           a.force_password_change, s.id AS session_id
+           a.force_password_change, a.email_verified, s.id AS session_id
     FROM sessions s JOIN accounts a ON a.id = s.account_id
     WHERE s.id = ? AND s.revoked_at IS NULL
       AND julianday(s.expires_at) > julianday('now') AND a.account_status = 'active'

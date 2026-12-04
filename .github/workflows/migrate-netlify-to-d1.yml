@@ -3,8 +3,16 @@ name: Migrate Netlify PostgreSQL to Cloudflare D1 and R2
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Inventory source data without writes, or copy data to D1/R2
+        required: true
+        default: inventory
+        type: choice
+        options:
+          - inventory
+          - copy
       confirm:
-        description: Type YES to copy production records into Cloudflare D1 and R2
+        description: For copy mode only, type YES to authorize production writes
         required: true
         default: NO
         type: string
@@ -28,7 +36,7 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ (github.ref == 'refs/heads/community-upgrade' || github.ref == 'refs/heads/integration/eth-production') && inputs.confirm == 'YES' }}
+    if: ${{ (github.ref == 'refs/heads/community-upgrade' || github.ref == 'refs/heads/integration/eth-production') && (inputs.mode == 'inventory' || (inputs.mode == 'copy' && inputs.confirm == 'YES')) }}
     runs-on: ubuntu-latest
     env:
       NETLIFY_DB_URL: ${{ secrets.NETLIFY_DB_URL }}
@@ -53,9 +61,14 @@ jobs:
       - name: Install PostgreSQL client library
         run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Validate migration credentials
+        if: ${{ inputs.mode == 'copy' }}
         run: |
           test -n "$NETLIFY_DB_URL"
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
+      - name: Inventory source tables and media references (read-only)
+        if: ${{ inputs.mode == 'inventory' }}
+        run: python scripts/migrate-netlify-to-d1.py --inventory-only
       - name: Copy PostgreSQL records and upload audio to R2
+        if: ${{ inputs.mode == 'copy' }}
         run: python scripts/migrate-netlify-to-d1.py

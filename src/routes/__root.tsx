@@ -6,6 +6,7 @@ import { NotFoundPage } from '@/components/error-pages'
 import { SiteAudio } from '@/components/eth/site-audio'
 import { ChristmasSnow } from '@/components/eth/christmas-snow'
 import { PlatformRuntime } from '@/components/eth/platform-runtime'
+import { AnnouncementBanner } from '@/components/eth/announcement-banner'
 
 import '../styles.css'
 
@@ -43,6 +44,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang="en" className="dark">
       <head><HeadContent /></head>
       <body>
+        <AnnouncementBanner />
         <TooltipProvider>{children}</TooltipProvider>
         <PlatformRuntime />
         <ChristmasSnow />

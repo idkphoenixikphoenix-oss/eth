@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowUpRight, Bookmark, Camera, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, ShieldBan, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Bookmark, Camera, ChevronLeft, ChevronRight, Heart, ImagePlus, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, ShieldBan, Sparkles, Star, X } from 'lucide-react'
 import { SiteHeader } from '@/components/eth/site-header'
 
 export const Route = createFileRoute('/social')({ head: () => ({ meta: [{ title: 'Social · ETH' }] }), component: SocialPage })
@@ -12,8 +12,6 @@ type InboxItem = Person & { conversationId: string; updatedAt: number; lastMessa
 type Message = { id: string; body: string; mediaAssetId: string | null; mediaContentType?: string | null; createdAt: number; senderId: string; senderUsername: string; senderDisplayName?: string; senderAvatarUrl?: string | null; mine: number; editedAt?: number | null; myReaction?: string | null; parentId?: string | null; pinnedAt?: number | null; forwardedFromId?: string | null }
 type Comment = { id: string; body: string; createdAt: number; username: string; displayName: string; avatarUrl: string | null }
 type Home = { me: Person; stories: Story[]; posts: Post[]; inbox: InboxItem[]; followingCount: number }
-type Highlight = { id: string; title: string; coverAssetId: string | null; createdAt: number; items: { id: string; mediaAssetId: string; caption: string; originalCreatedAt: number }[] }
-type HighlightStory = { id: string; mediaAssetId: string; caption: string; createdAt: number }
 
 async function uploadImage(file: File, category = 'social') {
   const form = new FormData()
@@ -52,12 +50,6 @@ function timeAgo(value: number) {
 
 function SocialPage() {
   const [home, setHome] = useState<Home | null>(null)
-  const [highlights, setHighlights] = useState<Highlight[]>([])
-  const [highlightStories, setHighlightStories] = useState<HighlightStory[]>([])
-  const [highlightTitle, setHighlightTitle] = useState('')
-  const [selectedHighlightStories, setSelectedHighlightStories] = useState<string[]>([])
-  const [highlightManagerOpen, setHighlightManagerOpen] = useState(false)
-  const [highlightBusy, setHighlightBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -102,24 +94,17 @@ function SocialPage() {
     setHome(data)
   }, [])
 
-  const loadHighlights = useCallback(async () => {
-    const response = await fetch('/api/platform?view=highlights', { cache: 'no-store' })
-    const data = await response.json() as { highlights?: Highlight[]; stories?: HighlightStory[]; error?: string }
-    if (!response.ok) throw new Error(data.error || 'Could not load story highlights.')
-    setHighlights(data.highlights ?? [])
-    setHighlightStories(data.stories ?? [])
-  }, [])
 
   useEffect(() => {
     let active = true
     const initial = window.setTimeout(() => {
-      void Promise.all([loadHome(), loadHighlights()])
+      void loadHome()
         .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load Social.') })
         .finally(() => { if (active) setLoading(false) })
     }, 0)
     const timer = window.setInterval(() => { if (active) void loadHome().catch(() => undefined) }, 20000)
     return () => { active = false; window.clearTimeout(initial); window.clearInterval(timer) }
-  }, [loadHome, loadHighlights])
+  }, [loadHome])
 
   const loadMessages = useCallback(async (id: string) => {
     const response = await fetch('/api/social?view=messages&conversationId=' + encodeURIComponent(id), { cache: 'no-store' })
@@ -153,18 +138,6 @@ function SocialPage() {
   }, [home?.stories])
 
   const showError = (cause: unknown) => setNotice(cause instanceof Error ? cause.message : 'Something went wrong.')
-  const createHighlight = async () => {
-    if (highlightBusy || !highlightTitle.trim() || selectedHighlightStories.length === 0) return
-    setHighlightBusy(true)
-    try { await platformAction({ action: 'create_highlight', title: highlightTitle.trim(), storyIds: selectedHighlightStories }); setHighlightTitle(''); setSelectedHighlightStories([]); setHighlightManagerOpen(false); await loadHighlights(); setNotice('Story highlight created.') }
-    catch (cause) { showError(cause) } finally { setHighlightBusy(false) }
-  }
-  const deleteHighlight = async (highlightId: string) => {
-    if (highlightBusy) return
-    setHighlightBusy(true)
-    try { await platformAction({ action: 'delete_highlight', highlightId }); await loadHighlights(); setNotice('Highlight deleted.') }
-    catch (cause) { showError(cause) } finally { setHighlightBusy(false) }
-  }
   const startConversation = async () => {
     if (!newUsername.trim() || busy) return
     setBusy(true); setNotice('')
@@ -284,6 +257,7 @@ function SocialPage() {
               <button onClick={() => setTab('feed')} className={'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ' + (tab === 'feed' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:bg-white/[.05] hover:text-white')}><Sparkles className="size-4" /> Home feed</button>
               <button onClick={() => setTab('messages')} className={'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ' + (tab === 'messages' ? 'bg-white text-black font-semibold' : 'text-white/55 hover:bg-white/[.05] hover:text-white')}><MessageCircle className="size-4" /> Messages <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[10px]">{home.inbox.reduce((n, item) => n + Number(item.unread || 0), 0)}</span></button>
               <Link to="/saved" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/55 transition hover:bg-white/[.05] hover:text-white"><Bookmark className="size-4" /> Saved posts</Link>
+              <Link to="/highlights" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/55 transition hover:bg-white/[.05] hover:text-white"><Star className="size-4" /> Story highlights</Link>
               <Link to="/members" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-white/55 transition hover:bg-white/[.05] hover:text-white"><ArrowUpRight className="size-4" /> Discover members</Link>
             </nav>
             <div className="rounded-2xl border border-white/[.07] p-4"><p className="text-xs font-semibold">Your space. Your people.</p><p className="mt-1 text-xs leading-5 text-white/35">Share what you're making, catch up, and keep the good conversations close.</p></div>
@@ -291,7 +265,7 @@ function SocialPage() {
         </aside>
 
         <section className="min-w-0 space-y-5">
-          <div className="flex items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.25em] text-white/35">ETH / SOCIAL</p><h1 className="mt-1 text-3xl font-extrabold tracking-[-.06em] sm:text-4xl">Your people<span className="text-white/30">.</span></h1><p className="mt-1 text-sm text-white/40">A little corner of the internet that's yours.</p></div><div className="flex gap-1 rounded-full border border-white/10 bg-white/[.03] p-1 lg:hidden"><button onClick={() => setTab('feed')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'feed' ? 'bg-white text-black' : 'text-white/55')}>Feed</button><button onClick={() => setTab('messages')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'messages' ? 'bg-white text-black' : 'text-white/55')}>DMs</button><Link to="/saved" aria-label="Saved posts" className="grid size-8 place-items-center rounded-full border border-white/10 text-white/65"><Bookmark className="size-3.5" /></Link></div></div>
+          <div className="flex items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.25em] text-white/35">ETH / SOCIAL</p><h1 className="mt-1 text-3xl font-extrabold tracking-[-.06em] sm:text-4xl">Your people<span className="text-white/30">.</span></h1><p className="mt-1 text-sm text-white/40">A little corner of the internet that's yours.</p></div><div className="flex gap-1 rounded-full border border-white/10 bg-white/[.03] p-1 lg:hidden"><button onClick={() => setTab('feed')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'feed' ? 'bg-white text-black' : 'text-white/55')}>Feed</button><button onClick={() => setTab('messages')} className={'rounded-full px-3 py-1.5 text-xs ' + (tab === 'messages' ? 'bg-white text-black' : 'text-white/55')}>DMs</button><Link to="/saved" aria-label="Saved posts" className="grid size-8 place-items-center rounded-full border border-white/10 text-white/65"><Bookmark className="size-3.5" /></Link><Link to="/highlights" aria-label="Story highlights" className="grid size-8 place-items-center rounded-full border border-white/10 text-white/65"><Star className="size-3.5" /></Link></div></div>
 
           <div className="rounded-2xl border border-white/[.09] bg-white/[.025] p-4">
             <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-semibold">Stories</p><p className="text-[11px] text-white/35">The little moments · gone in 24 hours</p></div><span className="font-mono text-[10px] text-white/30">{home.stories.length} LIVE</span></div>
@@ -303,12 +277,7 @@ function SocialPage() {
             {storyFile && <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-white/[.04] p-3"><span className="min-w-0 flex-1 truncate text-xs">{storyFile.name}</span><input value={storyCaption} onChange={event => setStoryCaption(event.target.value)} maxLength={180} placeholder="Add a caption…" className="min-w-[120px] flex-1 rounded-lg border border-white/10 bg-black px-3 py-2 text-xs outline-none" /><select value={storyAudience} onChange={event => setStoryAudience(event.target.value as 'public' | 'close_friends')} aria-label="Story audience" className="h-8 rounded-lg border border-white/10 bg-black px-2 text-[10px]"><option value="public">Everyone</option><option value="close_friends">Close Friends</option></select><button disabled={busy} onClick={() => void createStory()} className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-black disabled:opacity-40">{busy ? 'Posting…' : 'Share story'}</button><button onClick={() => setStoryFile(null)} aria-label="Cancel story"><X className="size-4" /></button></div>}
           </div>
 
-          <section className="rounded-2xl border border-white/[.09] bg-white/[.025] p-4">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold">Story highlights</p><p className="mt-1 text-[11px] text-white/35">Keep your favorite public stories on your profile.</p></div><button onClick={() => setHighlightManagerOpen(value => !value)} className="rounded-full border border-white/15 px-3 py-2 text-[11px] text-white/70 hover:bg-white/[.06]">{highlightManagerOpen ? 'Close' : '＋ New highlight'}</button></div>
-  {highlights.length > 0 && <div className="mt-4 flex gap-3 overflow-x-auto pb-1">{highlights.map(highlight => <div key={highlight.id} className="w-24 shrink-0"><div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/10 bg-white/[.04]">{highlight.coverAssetId && <img src={mediaUrl(highlight.coverAssetId)} alt="" className="size-full object-cover" loading="lazy" />}<button onClick={() => void deleteHighlight(highlight.id)} disabled={highlightBusy} aria-label={'Delete ' + highlight.title} className="absolute right-1 top-1 rounded-full bg-black/70 p-1.5 text-white/75"><Trash2 className="size-3" /></button></div><p className="mt-1.5 truncate text-[11px] font-medium">{highlight.title}</p><p className="text-[10px] text-white/35">{highlight.items.length} stories</p></div>)}</div>}
-  {highlights.length === 0 && !highlightManagerOpen && <p className="mt-4 text-xs text-white/35">Your profile highlights will appear here.</p>}
-  {highlightManagerOpen && <div className="mt-4 space-y-3 border-t border-white/[.08] pt-4"><input value={highlightTitle} onChange={event => setHighlightTitle(event.target.value)} maxLength={40} placeholder="Highlight name" className="h-10 w-full rounded-lg border border-white/10 bg-black px-3 text-xs outline-none" /><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{highlightStories.map(story => <label key={story.id} className={'flex cursor-pointer items-center gap-2 rounded-lg border p-2 ' + (selectedHighlightStories.includes(story.id) ? 'border-white/35 bg-white/[.08]' : 'border-white/10 bg-black/30')}><input type="checkbox" checked={selectedHighlightStories.includes(story.id)} onChange={event => setSelectedHighlightStories(current => event.target.checked ? [...current, story.id].slice(0,20) : current.filter(id => id !== story.id))} className="accent-white" /><img src={mediaUrl(story.mediaAssetId)} alt="" className="size-10 rounded-md object-cover" /><span className="min-w-0 truncate text-[10px] text-white/65">{story.caption || new Date(story.createdAt).toLocaleDateString()}</span></label>)}</div>{highlightStories.length === 0 && <p className="text-xs text-white/35">Share a public story first. Expired stories cannot be added to highlights.</p>}<div className="flex items-center justify-between gap-3"><p className="text-[10px] text-white/35">{selectedHighlightStories.length}/20 selected</p><button onClick={() => void createHighlight()} disabled={highlightBusy || !highlightTitle.trim() || selectedHighlightStories.length === 0} className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black disabled:opacity-40">{highlightBusy ? 'Saving…' : 'Create highlight'}</button></div></div>}
-</section>
+          
 
            {tab === 'feed' ? <div className="space-y-4">
             <div className="rounded-2xl border border-white/[.09] bg-white/[.025] p-4">

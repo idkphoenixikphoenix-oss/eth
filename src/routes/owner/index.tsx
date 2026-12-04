@@ -67,6 +67,22 @@ function Dashboard() {
           Manage Discord identities <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </div>
+      <section className="space-y-3">
+        <div><h2 className="text-sm font-medium">Quick access</h2><p className="mt-1 text-xs text-text-3">Jump directly into the tools you use to run ETH.</p></div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            { title: 'Member management', description: 'Search accounts, review status and manage access.', href: '/owner/members' },
+            { title: 'Profile management', description: 'Review and update member profiles.', href: '/owner/profiles' },
+            { title: 'Reports & moderation', description: 'Review reports and moderation decisions.', href: '/owner/community' },
+            { title: 'Platform analytics', description: 'Inspect member growth and engagement.', href: '/owner/tools/analytics' },
+            { title: 'Audit log', description: 'Review administrative actions and changes.', href: '/owner/tools/audit' },
+            { title: 'Media library', description: 'Inspect stored assets and manage uploads.', href: '/owner/tools/media' },
+            { title: 'Platform appearance', description: 'Tune the global visual experience.', href: '/owner/tools/appearance' },
+            { title: 'Integrations', description: 'Check Discord, presence, music and storage.', href: '/owner/tools/integrations' },
+            { title: 'Community discovery', description: 'Configure featured members and discovery.', href: '/owner/tools/discovery' },
+          ].map(item => <Link key={item.href} to={item.href as never} className="group rounded-xl border border-border bg-eth-bg-2 p-4 transition-colors hover:border-white/20 hover:bg-white/[.035]"><div className="flex items-center justify-between gap-3"><p className="text-sm font-medium">{item.title}</p><ArrowUpRight className="size-3.5 text-text-3 transition group-hover:text-foreground" /></div><p className="mt-1.5 text-xs leading-relaxed text-text-3">{item.description}</p></Link>)}
+        </div>
+      </section>
       <section className="rounded-xl border border-border bg-eth-bg-2">
         <h2 className="border-b border-border px-4 py-3 text-xs font-medium text-text-2">Recent registrations</h2>
         {loading ? <p className="px-4 py-8 text-sm text-text-3">Loading records…</p> : overview.recent.length ? (

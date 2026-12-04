@@ -192,7 +192,7 @@ async function hydrate(
       displayName: row.displayName,
       title: row.title ?? undefined,
       bio: row.bio,
-      status: row.status ?? undefined,
+      status: typeof customization.statusExpiresAt === 'number' && customization.statusExpiresAt <= Date.now() ? undefined : row.status ?? undefined,
       location: row.location ?? undefined,
       accent: /^#[0-9a-f]{6}$/i.test(row.accent) ? row.accent : "#758DEB",
       layout: row.layout as Member["layout"],

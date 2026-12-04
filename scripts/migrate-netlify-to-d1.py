@@ -171,31 +171,47 @@ def inventory_source() -> None:
                 candidates = []
                 for column in columns:
                     name, data_type = column["column_name"], column["data_type"]
-                    if not any(term in name.lower() for term in ("url", "asset", "media", "blob", "file", "key")):
+                    is_media_name = any(term in name.lower() for term in ("url", "asset", "media", "blob", "file", "key"))
+                    is_structured_media = name.lower() in ("customization", "metadata", "settings") and data_type in ("json", "jsonb")
+                    if not is_media_name and not is_structured_media and data_type != "bytea":
                         continue
-                    if data_type not in ("text", "character varying", "character"):
-                        continue
-                    cursor.execute(
-                        sql.SQL("SELECT COUNT(*) AS total FROM {} WHERE {} IS NOT NULL AND {} <> ''").format(
-                            sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                    if data_type in ("text", "character varying", "character"):
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total FROM {} WHERE {} IS NOT NULL AND {} <> ''").format(
+                                sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                            )
                         )
-                    )
-                    nonempty = int(cursor.fetchone()["total"])
-                    cursor.execute(
-                        sql.SQL("SELECT DISTINCT {} AS value FROM {} WHERE {} IS NOT NULL AND {} <> '' LIMIT 5").format(
-                            sql.Identifier(name), sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                        nonempty = int(cursor.fetchone()["total"])
+                        cursor.execute(
+                            sql.SQL("SELECT DISTINCT {} AS value FROM {} WHERE {} IS NOT NULL AND {} <> '' LIMIT 5").format(
+                                sql.Identifier(name), sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                            )
                         )
-                    )
-                    samples = []
-                    for row in cursor.fetchall():
-                        value = str(row["value"])
-                        parsed = urlsplit(value)
-                        if parsed.scheme and parsed.netloc:
-                            samples.append({"kind": "absolute", "host": parsed.hostname or ""})
-                        else:
-                            parts = [part for part in parsed.path.split("/") if part]
-                            samples.append({"kind": "relative", "prefix": "/" + "/".join(parts[:2]) if parts else "/"})
-                    candidates.append({"column": name, "nonempty": nonempty, "sample_locations": samples})
+                        samples = []
+                        for row in cursor.fetchall():
+                            value = str(row["value"])
+                            parsed = urlsplit(value)
+                            if parsed.scheme and parsed.netloc:
+                                samples.append({"kind": "absolute", "host": parsed.hostname or ""})
+                            else:
+                                parts = [part for part in parsed.path.split("/") if part]
+                                samples.append({"kind": "relative", "prefix": "/" + "/".join(parts[:2]) if parts else "/"})
+                        candidates.append({"column": name, "type": data_type, "nonempty": nonempty, "sample_locations": samples})
+                    elif data_type == "bytea":
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total, COALESCE(SUM(octet_length({})),0) AS bytes FROM {} WHERE {} IS NOT NULL").format(
+                                sql.Identifier(name), sql.Identifier(table), sql.Identifier(name)
+                            )
+                        )
+                        result = cursor.fetchone()
+                        candidates.append({"column": name, "type": data_type, "nonempty": int(result["total"]), "bytes": int(result["bytes"])})
+                    else:
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total FROM {} WHERE {} IS NOT NULL").format(
+                                sql.Identifier(table), sql.Identifier(name)
+                            )
+                        )
+                        candidates.append({"column": name, "type": data_type, "nonempty": int(cursor.fetchone()["total"]), "sample_locations": ["structured data; values omitted"]})
                 if candidates or any(term in table.lower() for term in ("media", "blob", "asset", "music", "file")):
                     inventory.append({"table": table, "rows": total, "media_candidates": candidates})
     print(json.dumps({"mode": "read-only-inventory", "tables_found": len(tables), "media_inventory": inventory}, indent=2))

@@ -84,6 +84,12 @@ export type ProfileCustomization = {
   showStatus?: boolean;
   showReactions?: boolean;
   showDiscordWidget?: boolean;
+  showActivity?: boolean;
+  showOnline?: boolean;
+  showProfileViews?: boolean;
+  showFollowers?: boolean;
+  themePreset?: 'default' | 'midnight' | 'mono' | 'glass' | 'terminal' | 'soft';
+  statusExpiresAt?: number | null;
   discordWidgetTheme?: "dark" | "light";
   discordWidgetHeight?: number;
   fakeStats?: { views?: number; likes?: number; dislikes?: number; followers?: number };
@@ -133,6 +139,11 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   showStatus: true,
   showReactions: true,
   showDiscordWidget: true,
+  showActivity: true,
+  showOnline: true,
+  showProfileViews: true,
+  showFollowers: true,
+  themePreset: 'default',
   discordWidgetTheme: "dark",
   discordWidgetHeight: 350,
 };

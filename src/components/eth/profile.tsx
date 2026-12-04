@@ -123,7 +123,7 @@ function FollowButton({ m }: { m: Member }) {
     >
       {following ? <UserRoundCheck className="size-3.5" /> : <UserPlus className="size-3.5" />}
       <span>{following ? 'Following' : 'Follow'}</span>
-      <span className="font-mono text-text-3">{followers}</span>
+      {m.customization?.showFollowers !== false && <span className="font-mono text-text-3">{followers}</span>}
     </button>
   )
 }
@@ -167,12 +167,12 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
       {m.usernameSlots && m.usernameSlots.length > 0 && <div className={cn("mt-2 flex flex-wrap gap-1.5", center && "justify-center")} aria-label="Additional usernames">{m.usernameSlots.map((slot) => <span key={slot.id} className="rounded-full border border-border bg-white/[0.035] px-2 py-0.5 font-mono text-[10px] text-text-2">@{slot.username}</span>)}</div>}
       {m.discord && <div className={cn('mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text-3', center && 'justify-center')}>
         <a href={`https://discord.com/users/${m.discord.id}`} target="_blank" rel="noopener noreferrer" className="font-mono transition hover:text-foreground">Discord · @{m.discord.username}</a>
-        <span className="rounded-full border border-border px-2 py-0.5">{m.discord.presenceStatus === 'unknown' ? 'Presence unavailable' : m.discord.presenceStatus === 'dnd' ? 'Do Not Disturb' : m.discord.presenceStatus}</span>
+        {m.customization?.showOnline !== false && <span className="rounded-full border border-border px-2 py-0.5">{m.discord.presenceStatus === 'unknown' ? 'Presence unavailable' : m.discord.presenceStatus === 'dnd' ? 'Do Not Disturb' : m.discord.presenceStatus}</span>}
       </div>}
       {m.discord?.publicBadges && m.discord.publicBadges.length > 0 && <div className={cn('mt-2 flex flex-wrap gap-1.5', center && 'justify-center')} aria-label="Discord profile badges">
         {m.discord.publicBadges.map((badge) => <span key={badge} title={`Discord badge: ${badge}`} className="rounded-full border border-indigo-400/20 bg-indigo-400/[.07] px-2 py-1 text-[10px] text-indigo-200">{badge}</span>)}
       </div>}
-      {m.discord?.activities?.[0] && <p className="mt-2 max-w-full truncate text-[11px] text-text-2">{m.discord.activities[0].name}{m.discord.activities[0].details ? ` · ${m.discord.activities[0].details}` : ''}</p>}
+      {m.customization?.showActivity !== false && m.discord?.activities?.[0] && <p className="mt-2 max-w-full truncate text-[11px] text-text-2">{m.discord.activities[0].name}{m.discord.activities[0].details ? ` · ${m.discord.activities[0].details}` : ''}</p>}
       {m.title && <p className="mt-3 text-sm text-text-2">{m.title}</p>}
       <BadgeRow ids={m.badges} definitions={m.badgeDetails} className={cn('mt-4', center && 'justify-center')} />
       {m.status && m.customization?.showStatus !== false && (

@@ -60,7 +60,7 @@ async function digest(value: string) {
     .join("");
 }
 
-async function hashPassword(
+export async function hashPassword(
   password: string,
   salt = crypto.getRandomValues(new Uint8Array(16)),
   iterations = 100000,

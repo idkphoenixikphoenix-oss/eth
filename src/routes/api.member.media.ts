@@ -186,7 +186,8 @@ export const Route = createFileRoute("/api/member/media")({
               "project",
               "music",
               "social",
-              "social_message",\n              "gallery",
+              "social_message",
+              "gallery",
             ].includes(category)
           ) {
             return json({ error: "Unsupported image category." }, 400);

@@ -83,15 +83,21 @@ function Arcade() {
   useEffect(() => {
     if (!crashActive) return
     const timer = window.setTimeout(() => {
-      const next = Number((crashValue + 0.025 + crashValue * 0.012).toFixed(2))
-      setCrashValue(next)
-      if (next >= 6.2) {
+      const value = Number((crashValue + 0.025 + crashValue * 0.012).toFixed(2))
+      setCrashValue(value)
+      if (value >= 6.2) {
         setCrashActive(false)
-        setNotice('Round ended. The server will confirm the final result.')
+        const roundId = crashRoundId
+        setCrashRoundId(null)
+        setNotice('The round crashed. Your demo stake is gone.')
+        if (roundId) void fetch('/api/arcade-wallet',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'cashout_crash',roundId})})
+          .then(async response => await response.json() as {balance?:number})
+          .then(data => { if (typeof data.balance === 'number') setBalance(data.balance) })
+          .catch(() => undefined)
       }
     }, 100)
     return () => window.clearTimeout(timer)
-  }, [crashActive, crashValue])
+  }, [crashActive, crashValue, crashRoundId])
 
   const visibleGames = gameList.filter(item => config.games?.[item.id] !== false)
   const currentGameId = visibleGames.some(item => item.id === game) ? game : (visibleGames[0]?.id ?? '')

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Activity, ArrowDownRight, ArrowUpRight, Coins, Dice5, LockKeyhole, Pickaxe, RefreshCw, ShieldCheck, Sparkles, Spade, TrendingUp, Wallet, Zap } from 'lucide-react'
+import { Activity, ArrowDownRight, ArrowUpRight, Coins, Dice5, LockKeyhole, Pickaxe, ShieldCheck, Sparkles, Spade, TrendingUp, Wallet, Zap } from 'lucide-react'
 
 export const Route = createFileRoute('/arcade')({ component: Arcade })
 
@@ -46,6 +46,7 @@ function Arcade() {
   const [rewardClaiming, setRewardClaiming] = useState(false)
   const [game, setGame] = useState<string>('mines')
   const [notice, setNotice] = useState('Your demo wallet is ready.')
+  const [mineMap, setMineMap] = useState<number[]>([])
   const [revealed, setRevealed] = useState<number[]>([])
   const [mineActive, setMineActive] = useState(false)
   const [mineStake, setMineStake] = useState(100)
@@ -56,7 +57,6 @@ function Arcade() {
   const [crashActive, setCrashActive] = useState(false)
   const [crashValue, setCrashValue] = useState(1)
   const [holdings, setHoldings] = useState<Record<string, number>>({})
-  const [marketPrices, setMarketPrices] = useState<Record<string, number>>({})
   const [stake, setStake] = useState(100)
   const [mineRoundId, setMineRoundId] = useState<string | null>(null)
   const [crashRoundId, setCrashRoundId] = useState<string | null>(null)

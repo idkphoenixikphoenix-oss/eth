@@ -39,6 +39,7 @@ function Login() {
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
+    <p className="mt-3 text-center text-xs text-text-3"><Link to="/forgot-password" className="text-text-2 hover:text-foreground">Forgot your password?</Link></p>
     <p className="mt-4 text-center text-xs text-text-3">
       Have an invitation? <Link to="/invite/$token" params={{ token: 'code' }} className="text-text-2 hover:text-foreground">Redeem it</Link>
     </p>

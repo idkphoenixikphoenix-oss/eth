@@ -248,6 +248,12 @@ function Editor() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/member/gallery", { cache: "no-store" }).then(async response => response.ok ? await response.json() as { images?: string[] } : { images: [] }).then(data => { if (active) setGalleryImages(data.images ?? []); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     fetch("/api/member/profile", { cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json()) as {

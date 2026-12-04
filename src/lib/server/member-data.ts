@@ -275,7 +275,7 @@ async function hydrate(
           }
         : {}),
       customization: row.customization && typeof row.customization === "object"
-        ? (row.customization as Partial<ProfileCustomization>)
+        ? { ...(row.customization as Partial<ProfileCustomization>), galleryImages }
         : undefined,
       music: {
         enabled: musicEnabled && row.musicEnabled,

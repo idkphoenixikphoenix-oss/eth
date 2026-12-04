@@ -297,6 +297,7 @@ export const Route = createFileRoute('/api/social')({
             JOIN eth_social_participants a ON a.conversation_id = c.id AND a.account_id = ?
             JOIN eth_social_participants b ON b.conversation_id = c.id AND b.account_id = ?
             WHERE c.title IS NULL AND (SELECT COUNT(*) FROM eth_social_participants x WHERE x.conversation_id = c.id) = 2
+              AND NOT EXISTS(SELECT 1 FROM eth_social_message_requests mr WHERE mr.conversation_id=c.id AND mr.status='declined')
             LIMIT 1
           `).bind(account.id, target.id).first<{ id: string }>()
           if (existing) {
@@ -433,8 +434,9 @@ export const Route = createFileRoute('/api/social')({
             WHERE sp.conversation_id = ? AND sp.account_id <> ? LIMIT 1
           `).bind(account.id, account.id, conversationId, account.id).first<{ found: number }>()
           if (!mine || blocked) return json({ error: 'Conversation not found.' }, 404)
-          const request = await db.prepare("SELECT sender_id AS senderId,recipient_id AS recipientId FROM eth_social_message_requests WHERE conversation_id=? AND status='pending'").bind(conversationId).first<{senderId:string;recipientId:string}>()
-          if (request) {
+          const request = await db.prepare("SELECT sender_id AS senderId,recipient_id AS recipientId,status FROM eth_social_message_requests WHERE conversation_id=?").bind(conversationId).first<{senderId:string;recipientId:string;status:string}>()
+          if (request?.status === 'declined') return json({error:'This message request was declined.'},403)
+          if (request?.status === 'pending') {
             if (account.id === request.recipientId) return json({error:'Accept this message request before replying.'},403)
             const sent = await db.prepare('SELECT COUNT(*) AS total FROM eth_social_messages WHERE conversation_id=? AND sender_id=? AND deleted_at IS NULL').bind(conversationId,account.id).first<{total:number}>()
             if ((sent?.total ?? 0) >= 1) return json({error:'Your first message is sent. Wait for the member to accept your request.'},403)

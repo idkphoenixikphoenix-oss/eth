@@ -15,3 +15,7 @@ Migrations 0006–0009 do not alter legacy profile data. Migrations 0010–0012 
 Do not switch production traffic until the Netlify-to-D1 data copy, R2 verification and full release gate are complete.
 
 - `0013_discord_public_flags.sql` adds the Discord public profile badge bitfield to linked identities. It is additive and must be applied only after verifying the live production migration history.
+
+- `0027` adds member-submitted moderation appeals and owner review responses.
+- `0028` adds hashed, expiring, single-use email verification and password-reset tokens. Email delivery requires the Worker secrets documented in `docs/email-delivery.md`.
+- `0029` adds account-scoped profile version snapshots for cross-device history.

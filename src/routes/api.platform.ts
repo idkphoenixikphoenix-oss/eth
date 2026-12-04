@@ -69,10 +69,11 @@ export const Route = createFileRoute('/api/platform')({
           if (!community) return json({error:'Community not found.'},404)
           const joinRequest = await db.prepare('SELECT status FROM eth_community_join_requests WHERE community_id=? AND account_id=?').bind(id,account.id).first<{status:string}>()
           if (community.visibility === 'private' && !role) return json({community,role:null,joinRequest:joinRequest?.status ?? null,channels:[],events:[],polls:[],channelId:'',messages:[],joinRequests:[]})
-          const [channels,events,polls] = await Promise.all([
+          const [channels,events,polls,members] = await Promise.all([
             db.prepare('SELECT id,name,description,channel_type AS type,sort_order AS sortOrder FROM eth_community_channels WHERE community_id=? ORDER BY sort_order,created_at').bind(id).all<Record<string,unknown>>(),
             db.prepare("SELECT e.id,e.title,e.description,e.starts_at AS startsAt,e.ends_at AS endsAt,(SELECT COUNT(*) FROM eth_community_event_rsvps r WHERE r.event_id=e.id AND r.response='going') AS going,(SELECT response FROM eth_community_event_rsvps mine WHERE mine.event_id=e.id AND mine.account_id=?) AS myResponse FROM eth_community_events e WHERE e.community_id=? AND e.starts_at>? ORDER BY e.starts_at LIMIT 20").bind(account.id,id,Date.now()).all<Record<string,unknown>>(),
             db.prepare('SELECT p.id,p.question,p.options,p.closes_at AS closesAt,p.created_at AS createdAt,(SELECT option_index FROM eth_community_poll_votes v WHERE v.poll_id=p.id AND v.account_id=?) AS myVote FROM eth_community_polls p WHERE p.community_id=? ORDER BY p.created_at DESC LIMIT 20').bind(account.id,id).all<Record<string,unknown>>(),
+            db.prepare('SELECT a.id AS accountId,a.username,a.display_name AS displayName,m.role FROM eth_community_members m JOIN accounts a ON a.id=m.account_id WHERE m.community_id=? ORDER BY CASE m.role WHEN \'owner\' THEN 0 WHEN \'admin\' THEN 1 WHEN \'moderator\' THEN 2 ELSE 3 END,m.joined_at LIMIT 200').bind(id).all<Record<string,unknown>>(),
           ])
           const joinRequests = role && ['owner','admin','moderator'].includes(role.role) ? await db.prepare("SELECT r.account_id AS accountId,a.username,a.display_name AS displayName FROM eth_community_join_requests r JOIN accounts a ON a.id=r.account_id WHERE r.community_id=? AND r.status='pending' ORDER BY r.created_at").bind(id).all<Record<string,unknown>>() : {results:[]}
           const channelId = url.searchParams.get('channel') || String((channels.results ?? [])[0]?.id ?? '')
@@ -81,7 +82,7 @@ export const Route = createFileRoute('/api/platform')({
             const rows = await db.prepare('SELECT m.id,m.body,m.parent_id AS parentId,m.created_at AS createdAt,a.username,a.display_name AS displayName,ep.avatar_url AS avatarUrl FROM eth_community_messages m JOIN accounts a ON a.id=m.account_id JOIN profiles p ON p.account_id=a.id JOIN eth_profiles ep ON ep.id=p.id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 80').bind(channelId).all<Record<string,unknown>>()
             messages = (rows.results ?? []).reverse()
           }
-          return json({ community, role:role?.role ?? null, joinRequest:joinRequest?.status ?? null, joinRequests:joinRequests.results ?? [], channels:channels.results ?? [], events:events.results ?? [], polls:(polls.results ?? []).map(p=>({...p,options:parseJson(String(p.options),[])})), channelId, messages })
+          return json({ community, role:role?.role ?? null, joinRequest:joinRequest?.status ?? null, joinRequests:joinRequests.results ?? [], members:members.results ?? [], channels:channels.results ?? [], events:events.results ?? [], polls:(polls.results ?? []).map(p=>({...p,options:parseJson(String(p.options),[])})), channelId, messages })
         }
         if (view === 'highlights') {
           const [highlights,items,stories] = await Promise.all([
@@ -197,6 +198,14 @@ export const Route = createFileRoute('/api/platform')({
           if (!pending) return json({error:'Join request not found.'},404)
           await db.prepare('UPDATE eth_community_join_requests SET status=?,reviewed_at=? WHERE community_id=? AND account_id=?').bind(decision==='approve'?'approved':'declined',now,communityId,targetId).run()
           if (decision==='approve') await db.prepare("INSERT OR IGNORE INTO eth_community_members (community_id,account_id,role,joined_at) VALUES (?,?,'member',?)").bind(communityId,targetId,now).run()
+          return json({ok:true})
+        }
+        if (action==='manage_member') {
+          const communityId=String(body.communityId ?? ''), targetId=String(body.accountId ?? ''), nextRole=String(body.role ?? ''), actorRole=await roleFor(communityId,account.id), targetRole=await roleFor(communityId,targetId)
+          if (!actorRole||!['owner','admin'].includes(actorRole.role)||!targetRole||targetRole.role==='owner'||!['member','moderator','admin','remove'].includes(nextRole)) return json({error:'You cannot change this member’s role.'},403)
+          if (actorRole.role==='admin'&&(targetRole.role==='admin'||nextRole==='admin')) return json({error:'Only the community owner can manage administrators.'},403)
+          if (nextRole==='remove') await db.prepare('DELETE FROM eth_community_members WHERE community_id=? AND account_id=?').bind(communityId,targetId).run()
+          else await db.prepare('UPDATE eth_community_members SET role=? WHERE community_id=? AND account_id=?').bind(nextRole,communityId,targetId).run()
           return json({ok:true})
         }
         if (action==='create_channel') {

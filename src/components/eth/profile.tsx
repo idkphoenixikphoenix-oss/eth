@@ -569,7 +569,8 @@ function DefaultLayout({ m }: { m: Member }) {
         <div className="my-6 h-px bg-border" />
         <Reactions m={m} />
       </div>
-      <ProfileHighlights m={m} />\n      <ProfileGallery m={m} />
+      <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section

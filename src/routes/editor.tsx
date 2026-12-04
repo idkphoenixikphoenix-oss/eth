@@ -226,7 +226,10 @@ function editableProfileSnapshot(value: Member): Partial<Member> {
 }
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
-  const [versions, setVersions] = useState<ProfileVersion[]>([]);\n  const [galleryImages, setGalleryImages] = useState<string[]>([]);\n  const [galleryDraft, setGalleryDraft] = useState("");\n  const [gallerySaving, setGallerySaving] = useState(false);
+  const [versions, setVersions] = useState<ProfileVersion[]>([]);
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryDraft, setGalleryDraft] = useState("");
+  const [gallerySaving, setGallerySaving] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
@@ -340,7 +343,14 @@ function Editor() {
     }
   }
 
-  async function saveGallery(next: string[]) {\n    setGallerySaving(true); setError("");\n    try { const response = await fetch("/api/member/gallery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: next }) }); const data = await response.json() as { images?: string[]; error?: string }; if (!response.ok) throw new Error(data.error ?? "Could not save gallery."); setGalleryImages(data.images ?? next); setNotice("Gallery saved."); }\n    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save gallery."); }\n    finally { setGallerySaving(false); }\n  }\n\n  function exportableProfile() { return draft ? editableProfileSnapshot(draft) : {}; }
+  async function saveGallery(next: string[]) {
+    setGallerySaving(true); setError("");
+    try { const response = await fetch("/api/member/gallery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: next }) }); const data = await response.json() as { images?: string[]; error?: string }; if (!response.ok) throw new Error(data.error ?? "Could not save gallery."); setGalleryImages(data.images ?? next); setNotice("Gallery saved."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save gallery."); }
+    finally { setGallerySaving(false); }
+  }
+
+  function exportableProfile() { return draft ? editableProfileSnapshot(draft) : {}; }
   function restoreVersion(version: ProfileVersion) {
     if (!draft || !isValidProfileBackup(version.profile)) return;
     setDraft(current => current ? { ...current, ...version.profile } : current);

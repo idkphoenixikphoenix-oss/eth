@@ -12,6 +12,7 @@ type ArcadeConfig = {
 type Account = { username: string; displayName: string }
 type ArcadeTransaction = { id:string; amount:number; kind:string; note:string; createdAt:number }
 type ArcadeAchievement = { achievementId:string; unlockedAt:number }
+type ArcadeLeader = { username:string; displayName:string; balance:number }
 const defaults: ArcadeConfig = {
   enabled: true, tabLabel: 'Arcade', pageTitle: 'ETH Arcade', subtitle: 'A little risk. Absolutely nothing at stake.',
   games: { mines: true, coinflip: true, dice: true, slots: true, crash: true, market: true },
@@ -43,6 +44,7 @@ function Arcade() {
   const [dailyClaimed, setDailyClaimed] = useState(false)
   const [transactions, setTransactions] = useState<ArcadeTransaction[]>([])
   const [achievements, setAchievements] = useState<ArcadeAchievement[]>([])
+  const [leaderboard, setLeaderboard] = useState<ArcadeLeader[]>([])
   const [rewardClaiming, setRewardClaiming] = useState(false)
   const [game, setGame] = useState<string>('mines')
   const [notice, setNotice] = useState('Your demo wallet is ready.')
@@ -73,6 +75,7 @@ function Arcade() {
       setBalance(Math.max(0,Math.floor(data.balance)))
       setTransactions(data.transactions ?? [])
       setAchievements(data.achievements ?? [])
+      setLeaderboard(data.leaderboard ?? [])
       const nextHoldings: Record<string,number> = {}
       for (const item of data.inventory ?? []) nextHoldings[item.itemKey] = Number(item.quantity ?? 0)
       setHoldings(nextHoldings)
@@ -113,6 +116,7 @@ function Arcade() {
     if (typeof data.balance === 'number') setBalance(data.balance)
     setTransactions(data.transactions ?? [])
     setAchievements(data.achievements ?? [])
+    setLeaderboard(data.leaderboard ?? [])
     const next:Record<string,number>={}
     for (const item of data.inventory ?? []) next[item.itemKey]=Number(item.quantity ?? 0)
     setHoldings(next)
@@ -251,7 +255,8 @@ function Arcade() {
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200/15 bg-amber-100/[.035] px-4 py-3 text-xs text-amber-100/70"><ShieldCheck className="size-4 shrink-0 text-amber-200" /> Simulation only. Credits and coin prices are fictional, have no cash value, and cannot be purchased or withdrawn.</div>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/15 bg-emerald-100/[.025] p-3"><div><p className="text-sm font-medium">Daily reward</p><p className="mt-0.5 text-[11px] text-white/40">Claim a server-tracked bonus of demo credits each day.</p></div>{account?<button onClick={()=>void claimDailyReward()} disabled={dailyClaimed||rewardClaiming} className="rounded-md border border-emerald-200/20 px-3 py-2 text-xs text-emerald-100 disabled:opacity-40">{rewardClaiming?'Claiming…':dailyClaimed?'Claimed today':'Claim daily credits'}</button>:<a href="/login" className="rounded-md border border-border px-3 py-2 text-xs">Sign in to claim</a>}</div>
         {account && achievements.length > 0 && <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200/15 bg-amber-100/[.025] p-3"><span className="mr-1 text-xs font-medium">Achievements</span>{achievements.map(item=><span key={item.achievementId} className="rounded-full border border-amber-200/20 px-2.5 py-1 text-[10px] text-amber-100">{({first_reward:'First reward',streak_3:'3-day streak',streak_7:'7-day streak',streak_30:'30-day streak'} as Record<string,string>)[item.achievementId]??item.achievementId}</span>)}</div>}
-        {account && transactions.length > 0 && <div className="mb-6 rounded-xl border border-white/10 bg-white/[.02] p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-medium">Recent wallet activity</p><span className="text-[10px] text-white/35">Server-recorded rewards</span></div><div className="grid gap-1 sm:grid-cols-2">{transactions.slice(0,4).map(tx=><div key={tx.id} className="flex items-center justify-between gap-2 rounded-md bg-white/[.025] px-2.5 py-2 text-[10px]"><span className="truncate text-white/55">{tx.note||tx.kind}</span><span className="font-mono text-emerald-200">+{(tx.amount>=0?'+':'−')+money(Math.abs(tx.amount))}</span></div>)}</div></div>}
+        {account && transactions.length > 0 && <div className="mb-6 rounded-xl border border-white/10 bg-white/[.02] p-3"><div className="mb-2 flex items-center justify-between"><p className="text-xs font-medium">Recent wallet activity</p><span className="text-[10px] text-white/35">Server-recorded transactions</span></div><div className="grid gap-1 sm:grid-cols-2">{transactions.slice(0,6).map(tx=><div key={tx.id} className="flex items-center justify-between gap-2 rounded-md bg-white/[.025] px-2.5 py-2 text-[10px]"><span className="truncate text-white/55">{tx.note||tx.kind}</span><span className={'font-mono '+(tx.amount>=0?'text-emerald-200':'text-rose-200')}>{tx.amount>=0?'+':'−'}{money(Math.abs(tx.amount))}</span></div>)}</div></div>}
+        {account && leaderboard.length > 0 && <section className="mb-6 rounded-xl border border-white/10 bg-white/[.02] p-3"><div className="mb-3 flex items-center justify-between"><p className="text-xs font-medium">Top demo wallets</p><span className="text-[10px] text-white/35">Public profiles · top 10</span></div><div className="grid gap-2 sm:grid-cols-2">{leaderboard.map((member,index)=><div key={member.username} className="flex items-center gap-3 rounded-lg bg-white/[.025] px-3 py-2"><span className="w-5 font-mono text-[10px] text-white/35">#{index+1}</span><span className="min-w-0 flex-1 truncate text-xs">{member.displayName||member.username} <span className="text-white/35">@{member.username}</span></span><span className="font-mono text-[11px] text-violet-100">{money(member.balance)}</span></div>)}</div></section>}
         {account && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-300/[.04] p-3"><div className="min-w-0 flex-1"><p className="text-sm font-medium">{account.displayName || account.username}</p><p className="text-[11px] text-white/40">Signed-in member · arcade badges unlocked</p></div><div className="flex flex-wrap gap-2">{activeBadges.map(badge=><span key={badge.id} title={badge.name} className="inline-flex items-center gap-1.5 rounded-full border border-violet-200/15 bg-violet-200/[.06] px-2.5 py-1 text-[10px] text-violet-100">{/^https:\/\//i.test(badge.icon) ? <img src={badge.icon} alt="" className="size-4 rounded object-contain"/> : <span>{badge.icon}</span>}{badge.name}</span>)}</div></div>}
         <div className="grid gap-6 lg:grid-cols-[245px_minmax(0,1fr)]">
           <aside className="space-y-2">

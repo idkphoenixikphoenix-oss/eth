@@ -218,8 +218,15 @@ function isValidProfileBackup(value: unknown): value is Partial<Member> {
   return true;
 }
 
+type ProfileVersion = { id: string; createdAt: number; profile: Partial<Member> };
+function editableProfileSnapshot(value: Member): Partial<Member> {
+  const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = value;
+  void id; void email; void stats; void discord; void invitedBy; void account; void badges; void badgeDetails; void joined; void featured;
+  return editable;
+}
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
+  const [versions, setVersions] = useState<ProfileVersion[]>([]);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -251,6 +258,16 @@ function Editor() {
         if (active) {
           setMember(value);
           setDraft(value);
+          try {
+            const key = "eth-profile-history-v1:" + value.username;
+            const stored = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
+            const valid = Array.isArray(stored) ? stored.filter((entry): entry is ProfileVersion =>
+              !!entry && typeof entry === "object" && typeof (entry as ProfileVersion).id === "string" &&
+              typeof (entry as ProfileVersion).createdAt === "number" && isValidProfileBackup((entry as ProfileVersion).profile)
+            ).slice(0, 12) : [];
+            const initial = valid.length ? valid : [{ id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(value) }];
+            setVersions(initial); localStorage.setItem(key, JSON.stringify(initial));
+          } catch { setVersions([]); }
         }
       })
       .catch((cause: unknown) => {
@@ -306,11 +323,15 @@ function Editor() {
     }
   }
 
-  function exportableProfile() {
-    if (!draft) return {};
-    const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = draft;
-    void id; void email; void stats; void discord; void invitedBy; void account; void badges; void badgeDetails; void joined; void featured;
-    return editable;
+  function exportableProfile() { return draft ? editableProfileSnapshot(draft) : {}; }
+  function restoreVersion(version: ProfileVersion) {
+    if (!draft || !isValidProfileBackup(version.profile)) return;
+    setDraft(current => current ? { ...current, ...version.profile } : current);
+    setNotice("Version loaded into your draft. Review it and publish to restore it."); setError("");
+  }
+  function removeVersion(id: string) {
+    const next = versions.filter(version => version.id !== id); setVersions(next);
+    if (draft) { try { localStorage.setItem("eth-profile-history-v1:" + draft.username, JSON.stringify(next)); } catch { /* local history is optional */ } }
   }
 
   function exportEditableProfile() {
@@ -429,9 +450,12 @@ function Editor() {
       };
       if (!response.ok || !body.member)
         throw new Error(body.error ?? "Could not save profile changes.");
-      setMember(body.member);
-      setDraft(body.member);
-      setNotice("Profile changes saved to the database.");
+      const nextVersion: ProfileVersion = { id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(body.member) };
+      const nextVersions = [nextVersion, ...versions.filter(version => JSON.stringify(version.profile) !== JSON.stringify(nextVersion.profile))].slice(0, 12);
+      setVersions(nextVersions);
+      try { localStorage.setItem("eth-profile-history-v1:" + body.member.username, JSON.stringify(nextVersions)); } catch { /* local history is optional */ }
+      setMember(body.member); setDraft(body.member);
+      setNotice("Profile changes saved. A local version snapshot was added.");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -899,6 +923,13 @@ function Editor() {
               {activeCategory === "backup" && <EditorPanel title="Backup & profile tools" description="Take your editable profile data with you. Backups exclude private account and moderation metadata.">
                 <div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={exportEditableProfile} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">↓ Export backup</span><span className="mt-1 block text-[10px] text-text-3">Download editable JSON</span></button><button type="button" onClick={()=>void copyValue(JSON.stringify(exportableProfile(),null,2))} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">Copy profile data</span><span className="mt-1 block text-[10px] text-text-3">Copy a JSON snapshot</span></button></div>
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as unknown;if(!isValidProfileBackup(parsed))throw new Error("Invalid profile backup. Check that its profile fields and lists are valid.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-medium text-foreground">Version history</p><p className="mt-1 text-[10px] text-text-3">Up to 12 saved snapshots on this browser. Restores load into your draft and never publish automatically.</p></div><span className="font-mono text-[10px] text-text-3">{versions.length}/12</span></div>
+                  <div className="mt-3 space-y-2">
+                    {versions.map(version => <div key={version.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2"><div className="min-w-0 flex-1"><p className="text-[11px] text-foreground">{new Date(version.createdAt).toLocaleString()}</p><p className="text-[10px] text-text-3">{String(version.profile.displayName ?? "Profile")} · {String(version.profile.links?.length ?? 0)} links · {String(version.profile.projects?.length ?? 0)} projects</p></div><button type="button" onClick={() => restoreVersion(version)} className="rounded-md border border-border px-2 py-1 text-[10px] text-text-2 hover:text-foreground">Restore to draft</button><button type="button" onClick={() => removeVersion(version.id)} aria-label="Delete version" className="rounded-md px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10">Delete</button></div>)}
+                    {!versions.length && <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[10px] text-text-3">No local versions yet. Publish a profile change to create the first snapshot.</p>}
+                  </div>
+                </div>
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Profile health</p><div className="mt-3 space-y-2">{[["Username",!!draft.username.trim()],["Display name",!!draft.displayName.trim()],["Bio",!!draft.bio.trim()],["Avatar",!!draft.avatarUrl],["At least one complete link",draft.links.some((item)=>item.title.trim()&&item.url.trim())],["Project showcased",draft.projects.some((item)=>item.title.trim())]].map(([label,ok])=><div key={String(label)} className="flex items-center justify-between text-[11px]"><span className="text-text-2">{label}</span><span className={ok?"text-emerald-300":"text-text-3"}>{ok?"Ready":"Missing"}</span></div>)}</div></div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Copy public profile URL" onClick={()=>void copyValue("https://ethereums.me/"+draft.username)} />

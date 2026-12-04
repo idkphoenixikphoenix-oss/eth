@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { env } from 'cloudflare:workers'
 import { and, count, desc, eq } from 'drizzle-orm'
 import { db } from '../../db'
 import { accounts, commentReports, platformSettings, profileComments, profileReactions, profileViews } from '../../db/schema'
@@ -34,6 +35,21 @@ export const Route = createFileRoute('/api/profiles/$username')({
       const member = await getPublicProfile(params.username)
       if (!member) return json({ error: 'Profile not found' }, 404)
       const url = new URL(request.url)
+
+      if (url.searchParams.get('highlights') === '1') {
+        const raw = (env as unknown as { DB?: { prepare(query: string): { bind(...values: unknown[]): { first<T>(): Promise<T | null>; all<T>(): Promise<{ results?: T[] }> } } } }).DB
+        if (!raw) return json({ highlights: [] })
+        const owner = await raw.prepare('SELECT account_id AS accountId FROM profiles WHERE id = ? LIMIT 1').bind(member.id).first<{accountId:string}>()
+        if (!owner) return json({ highlights: [] })
+        const rows = await raw.prepare('SELECT h.id,h.title,i.id AS itemId,i.media_asset_id AS mediaAssetId,i.caption,i.original_created_at AS createdAt FROM eth_story_highlights h JOIN eth_story_highlight_items i ON i.highlight_id=h.id WHERE h.account_id=? ORDER BY h.created_at DESC,i.sort_order').bind(owner.accountId).all<Record<string,unknown>>()
+        const highlights = new Map<string,{id:string;title:string;items:Array<Record<string,unknown>>}>()
+        for (const row of rows.results ?? []) {
+          const id=String(row.id)
+          if (!highlights.has(id)) highlights.set(id,{id,title:String(row.title),items:[]})
+          highlights.get(id)!.items.push({id:row.itemId,mediaAssetId:row.mediaAssetId,caption:row.caption,createdAt:row.createdAt})
+        }
+        return json({ highlights: [...highlights.values()] })
+      }
 
       if (url.searchParams.get('comments') === '1') {
         const settings = await platformSetting('comments')

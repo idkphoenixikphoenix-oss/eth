@@ -59,26 +59,29 @@ export const Route = createFileRoute('/api/platform')({
           return json({ posts: rows.results ?? [], mode: view })
         }
         if (view === 'communities') {
-          const rows = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.created_at AS createdAt,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members,EXISTS(SELECT 1 FROM eth_community_members mine WHERE mine.community_id=c.id AND mine.account_id=?) AS joined FROM eth_communities c WHERE c.visibility='public' OR EXISTS(SELECT 1 FROM eth_community_members mine WHERE mine.community_id=c.id AND mine.account_id=?) ORDER BY members DESC,c.created_at DESC LIMIT 100").bind(account.id,account.id).all<Record<string,unknown>>()
+          const rows = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.created_at AS createdAt,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members,EXISTS(SELECT 1 FROM eth_community_members mine WHERE mine.community_id=c.id AND mine.account_id=?) AS joined FROM eth_communities c WHERE c.visibility IN ('public','private') ORDER BY members DESC,c.created_at DESC LIMIT 100").bind(account.id,account.id).all<Record<string,unknown>>()
           return json({ communities: rows.results ?? [] })
         }
         if (view === 'community') {
           const id = url.searchParams.get('id') || ''
           const role = await roleFor(id,account.id)
-          const community = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.owner_id AS ownerId,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members FROM eth_communities c WHERE c.id=? AND (c.visibility='public' OR ? IS NOT NULL) LIMIT 1").bind(id,role?.role ?? null).first<Record<string,unknown>>()
+          const community = await db.prepare("SELECT c.id,c.slug,c.name,c.description,c.visibility,c.owner_id AS ownerId,(SELECT COUNT(*) FROM eth_community_members m WHERE m.community_id=c.id) AS members FROM eth_communities c WHERE c.id=? LIMIT 1").bind(id).first<Record<string,unknown>>()
           if (!community) return json({error:'Community not found.'},404)
+          const joinRequest = await db.prepare('SELECT status FROM eth_community_join_requests WHERE community_id=? AND account_id=?').bind(id,account.id).first<{status:string}>()
+          if (community.visibility === 'private' && !role) return json({community,role:null,joinRequest:joinRequest?.status ?? null,channels:[],events:[],polls:[],channelId:'',messages:[],joinRequests:[]})
           const [channels,events,polls] = await Promise.all([
             db.prepare('SELECT id,name,description,channel_type AS type,sort_order AS sortOrder FROM eth_community_channels WHERE community_id=? ORDER BY sort_order,created_at').bind(id).all<Record<string,unknown>>(),
             db.prepare("SELECT e.id,e.title,e.description,e.starts_at AS startsAt,e.ends_at AS endsAt,(SELECT COUNT(*) FROM eth_community_event_rsvps r WHERE r.event_id=e.id AND r.response='going') AS going,(SELECT response FROM eth_community_event_rsvps mine WHERE mine.event_id=e.id AND mine.account_id=?) AS myResponse FROM eth_community_events e WHERE e.community_id=? AND e.starts_at>? ORDER BY e.starts_at LIMIT 20").bind(account.id,id,Date.now()).all<Record<string,unknown>>(),
             db.prepare('SELECT p.id,p.question,p.options,p.closes_at AS closesAt,p.created_at AS createdAt,(SELECT option_index FROM eth_community_poll_votes v WHERE v.poll_id=p.id AND v.account_id=?) AS myVote FROM eth_community_polls p WHERE p.community_id=? ORDER BY p.created_at DESC LIMIT 20').bind(account.id,id).all<Record<string,unknown>>(),
           ])
+          const joinRequests = role && ['owner','admin','moderator'].includes(role.role) ? await db.prepare("SELECT r.account_id AS accountId,a.username,a.display_name AS displayName FROM eth_community_join_requests r JOIN accounts a ON a.id=r.account_id WHERE r.community_id=? AND r.status='pending' ORDER BY r.created_at").bind(id).all<Record<string,unknown>>() : {results:[]}
           const channelId = url.searchParams.get('channel') || String((channels.results ?? [])[0]?.id ?? '')
           let messages: Record<string,unknown>[] = []
           if (channelId && role) {
             const rows = await db.prepare('SELECT m.id,m.body,m.parent_id AS parentId,m.created_at AS createdAt,a.username,a.display_name AS displayName,ep.avatar_url AS avatarUrl FROM eth_community_messages m JOIN accounts a ON a.id=m.account_id JOIN profiles p ON p.account_id=a.id JOIN eth_profiles ep ON ep.id=p.id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 80').bind(channelId).all<Record<string,unknown>>()
             messages = (rows.results ?? []).reverse()
           }
-          return json({ community, role:role?.role ?? null, channels:channels.results ?? [], events:events.results ?? [], polls:(polls.results ?? []).map(p=>({...p,options:parseJson(String(p.options),[])})), channelId, messages })
+          return json({ community, role:role?.role ?? null, joinRequest:joinRequest?.status ?? null, joinRequests:joinRequests.results ?? [], channels:channels.results ?? [], events:events.results ?? [], polls:(polls.results ?? []).map(p=>({...p,options:parseJson(String(p.options),[])})), channelId, messages })
         }
         if (view === 'highlights') {
           const [highlights,items,stories] = await Promise.all([
@@ -174,6 +177,22 @@ export const Route = createFileRoute('/api/platform')({
           const id=String(body.communityId ?? ''), community=await db.prepare('SELECT visibility FROM eth_communities WHERE id=?').bind(id).first<{visibility:string}>()
           if (!community||community.visibility!=='public') return json({error:'This community is private or unavailable.'},403)
           await db.prepare("INSERT OR IGNORE INTO eth_community_members (community_id,account_id,role,joined_at) VALUES (?,?,'member',?)").bind(id,account.id,now).run()
+          return json({ok:true})
+        }
+        if (action==='request_join') {
+          const id=String(body.communityId ?? ''), community=await db.prepare('SELECT visibility FROM eth_communities WHERE id=?').bind(id).first<{visibility:string}>()
+          if (!community||community.visibility!=='private') return json({error:'This community does not accept private join requests.'},400)
+          if (await roleFor(id,account.id)) return json({ok:true,alreadyMember:true})
+          await db.prepare("INSERT INTO eth_community_join_requests (community_id,account_id,status,created_at,reviewed_at) VALUES (?,?,'pending',?,NULL) ON CONFLICT(community_id,account_id) DO UPDATE SET status='pending',created_at=excluded.created_at,reviewed_at=NULL").bind(id,account.id,now).run()
+          return json({ok:true})
+        }
+        if (action==='review_join_request') {
+          const communityId=String(body.communityId ?? ''), targetId=String(body.accountId ?? ''), decision=body.decision==='approve'?'approve':'decline', role=await roleFor(communityId,account.id)
+          if (!role||!['owner','admin','moderator'].includes(role.role)) return json({error:'You cannot review join requests.'},403)
+          const pending=await db.prepare("SELECT 1 AS found FROM eth_community_join_requests WHERE community_id=? AND account_id=? AND status='pending'").bind(communityId,targetId).first<{found:number}>()
+          if (!pending) return json({error:'Join request not found.'},404)
+          await db.prepare('UPDATE eth_community_join_requests SET status=?,reviewed_at=? WHERE community_id=? AND account_id=?').bind(decision==='approve'?'approved':'declined',now,communityId,targetId).run()
+          if (decision==='approve') await db.prepare("INSERT OR IGNORE INTO eth_community_members (community_id,account_id,role,joined_at) VALUES (?,?,'member',?)").bind(communityId,targetId,now).run()
           return json({ok:true})
         }
         if (action==='create_channel') {

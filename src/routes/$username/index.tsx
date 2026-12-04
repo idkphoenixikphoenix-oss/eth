@@ -20,7 +20,7 @@ function ProfilePage() {
         if (!response.ok) throw new Error('Profile not found')
         return await response.json() as { member: Member }
       })
-      .then((data) => { if (active) setMember(data.member) })
+      .then((data) => { if (active) { setMember(data.member); try { const raw = localStorage.getItem('eth-recent-profiles-v1'); const previous = raw ? JSON.parse(raw) as Array<{username:string}> : []; const next = [{ username: data.member.username, displayName: data.member.displayName, avatarUrl: data.member.avatarUrl ?? null, accent: data.member.accent, visitedAt: Date.now() }, ...previous.filter(item => item.username !== data.member.username)].slice(0, 30); localStorage.setItem('eth-recent-profiles-v1', JSON.stringify(next)) } catch { /* recent profiles are optional */ } } })
       .catch(() => { if (active) setMember(null) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }

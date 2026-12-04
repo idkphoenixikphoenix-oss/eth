@@ -146,3 +146,6 @@ CREATE TABLE IF NOT EXISTS eth_arcade_transactions (
   created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000)
 );
 CREATE INDEX IF NOT EXISTS eth_arcade_transactions_account_idx ON eth_arcade_transactions(account_id, created_at DESC);
+
+ALTER TABLE eth_social_stories ADD COLUMN audience TEXT NOT NULL DEFAULT 'public' CHECK (audience IN ('public','close_friends'));
+CREATE INDEX IF NOT EXISTS eth_social_stories_audience_idx ON eth_social_stories(account_id, audience, expires_at);

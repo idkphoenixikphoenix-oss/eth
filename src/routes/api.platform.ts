@@ -9,7 +9,7 @@ function database() { const db = (env as unknown as { DB?: Database }).DB; if (!
 const defaults = {
   privacy: { profileVisibility: 'public', allowMessagesFrom: 'everyone', showActivity: true, showOnline: true, showProfileViews: true, showFollowers: true },
   notifications: { follows: true, messages: true, comments: true, mentions: true, reactions: true, community: true, stories: true, product: true },
-  profile: { statusText: '', statusEmoji: '', statusExpiresAt: null as number | null, theme: 'default', accent: '#758DEB', layout: 'default', widgets: ['about','projects','skills','experience','socials','gallery','guestbook','achievements','music','activity','statistics'] },
+  profile: { statusText: '', statusEmoji: '', statusExpiresAt: null as number | null, theme: 'default', accent: '#758DEB', layout: 'default', widgets: ['about','projects','skills','experience','socials','gallery','guestbook','achievements','music','activity','statistics','highlights'] },
 }
 function parseJson(value: string | null | undefined, fallback: unknown) { try { return value ? JSON.parse(value) : fallback } catch { return fallback } }
 function safePreferences(raw: unknown) {
@@ -120,7 +120,7 @@ export const Route = createFileRoute('/api/platform')({
           const clean = safePreferences(body.preferences)
           await db.prepare('INSERT INTO eth_user_preferences (account_id,preferences,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET preferences=excluded.preferences,updated_at=excluded.updated_at').bind(account.id,JSON.stringify(clean),now).run()
           const widgets = new Set(clean.profile.widgets)
-          const customization = { showBio: widgets.has('about'), showProjects: widgets.has('projects'), showSkills: widgets.has('skills'), showLinks: widgets.has('socials'), showMeta: widgets.has('statistics'), showReactions: widgets.has('achievements'), showDiscordWidget: widgets.has('activity'), showActivity: clean.privacy.showActivity, showOnline: clean.privacy.showOnline, showProfileViews: clean.privacy.showProfileViews, showFollowers: clean.privacy.showFollowers, themePreset: clean.profile.theme, statusExpiresAt: clean.profile.statusExpiresAt }
+          const customization = { showBio: widgets.has('about'), showProjects: widgets.has('projects'), showSkills: widgets.has('skills'), showLinks: widgets.has('socials'), showMeta: widgets.has('statistics'), showReactions: widgets.has('achievements'), showDiscordWidget: widgets.has('activity'), showHighlights: widgets.has('highlights'), showActivity: clean.privacy.showActivity, showOnline: clean.privacy.showOnline, showProfileViews: clean.privacy.showProfileViews, showFollowers: clean.privacy.showFollowers, themePreset: clean.profile.theme, statusExpiresAt: clean.profile.statusExpiresAt }
           await db.prepare('UPDATE eth_profiles SET visibility=?,status=?,accent=?,layout=?,customization=json_patch(COALESCE(customization, \'{}\'), ?),updated_at=? WHERE id=(SELECT profile_id FROM profiles WHERE account_id=? LIMIT 1)').bind(clean.privacy.profileVisibility,[clean.profile.statusEmoji,clean.profile.statusText].filter(Boolean).join(' ').slice(0,100)||null,clean.profile.accent,clean.profile.layout,JSON.stringify(customization),now,account.id).run()
           return json({ok:true,preferences:clean})
         }

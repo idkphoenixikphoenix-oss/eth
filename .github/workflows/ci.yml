@@ -63,6 +63,31 @@ jobs:
           assert 'public_flags' in discord_columns, 'Discord public badge flags column is missing'
           print(f'Validated {staging_tables} staging tables and {len(required)} additive production tables.')
           PY
+      - name: Validate Arcade wallet and tournament migrations
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.execute('PRAGMA foreign_keys = ON')
+          db.executescript("""
+          CREATE TABLE accounts (id TEXT PRIMARY KEY);
+          CREATE TABLE eth_arcade_grants (id TEXT PRIMARY KEY, account_id TEXT, amount INTEGER, granted_by TEXT, created_at INTEGER);
+          CREATE TABLE eth_arcade_daily_claims (account_id TEXT, claim_date TEXT, amount INTEGER, created_at INTEGER);
+          INSERT INTO accounts VALUES ('member-1');
+          INSERT INTO eth_arcade_grants VALUES ('grant-1', 'member-1', 500, 'owner', 1);
+          INSERT INTO eth_arcade_daily_claims VALUES ('member-1', '2026-12-04', 300, 2);
+          """)
+          db.executescript((Path('migrations/0024_eth_arcade_wallets.sql')).read_text())
+          db.executescript((Path('migrations/0025_eth_arcade_tournaments.sql')).read_text())
+          balance = db.execute("SELECT balance FROM eth_arcade_wallets WHERE account_id='member-1'").fetchone()[0]
+          assert balance == 10800, f'Existing Arcade credits were not preserved: {balance}'
+          required = {'eth_arcade_wallets', 'eth_arcade_rounds', 'eth_arcade_inventory', 'eth_arcade_tournaments', 'eth_arcade_tournament_entries'}
+          actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+          assert required <= actual, f'Missing Arcade tables: {sorted(required - actual)}'
+          print('Validated Arcade migrations and preserved the 10,000 + 500 grant + 300 daily credits.')
+          PY
       - name: Build production bundle
         run: pnpm build
       - name: Typecheck

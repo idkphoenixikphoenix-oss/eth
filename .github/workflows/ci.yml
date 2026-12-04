@@ -108,6 +108,21 @@ jobs:
                   pass
           print('Validated moderation appeal schema and category/status constraints.')
           PY
+      - name: Validate profile version history migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0029_profile_versions.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_profile_versions)')}
+          required = {'id', 'profile_id', 'account_id', 'snapshot', 'created_at'}
+          assert required <= columns, f'Missing profile version columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_profile_versions (id,profile_id,account_id,snapshot) VALUES ('v1','p1','a1','{}')")
+          assert db.execute("SELECT COUNT(*) FROM eth_profile_versions").fetchone()[0] == 1
+          print('Validated persistent profile version history schema.')
+          PY
       - name: Validate email authentication migration
         run: |
           python3 - <<'PY'

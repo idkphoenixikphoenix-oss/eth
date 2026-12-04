@@ -55,7 +55,7 @@ export const Route = createFileRoute('/api/platform')({
           const query = saved
             ? "SELECT p.id,p.body,p.media_asset_id AS mediaAssetId,p.created_at AS createdAt,a.username,ep.display_name AS displayName,ep.avatar_url AS avatarUrl,ep.accent,(SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id=p.id) AS reactions,(SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id=p.id) AS comments,EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id=p.id AND r.account_id=?) AS liked,1 AS bookmarked FROM eth_social_posts p JOIN eth_social_bookmarks b ON b.post_id=p.id AND b.account_id=? JOIN accounts a ON a.id=p.account_id JOIN profiles pr ON pr.account_id=a.id JOIN eth_profiles ep ON ep.id=pr.id WHERE a.account_status='active' AND ep.account_state='active' ORDER BY b.created_at DESC LIMIT 60"
             : "SELECT p.id,p.body,p.media_asset_id AS mediaAssetId,p.created_at AS createdAt,a.username,ep.display_name AS displayName,ep.avatar_url AS avatarUrl,ep.accent,(SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id=p.id) AS reactions,(SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id=p.id) AS comments,EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id=p.id AND r.account_id=?) AS liked,EXISTS(SELECT 1 FROM eth_social_bookmarks b WHERE b.post_id=p.id AND b.account_id=?) AS bookmarked FROM eth_social_posts p JOIN accounts a ON a.id=p.account_id JOIN profiles pr ON pr.account_id=a.id JOIN eth_profiles ep ON ep.id=pr.id LEFT JOIN eth_profile_follows f ON f.follower_id=? AND f.profile_id=ep.id WHERE a.account_status='active' AND ep.account_state='active' AND (a.id=? OR f.profile_id IS NOT NULL) AND (a.id=? OR ep.visibility='public') AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b WHERE (b.blocker_id=? AND b.blocked_id=a.id) OR (b.blocker_id=a.id AND b.blocked_id=?)) ORDER BY p.created_at DESC LIMIT 60"
-          const rows = await db.prepare(query).bind(...(saved ? [account.id,account.id] : [account.id,account.id,account.id,account.id,account.id,account.id,account.id])).all<Record<string,unknown>>()
+          const rows = await db.prepare(query).bind(...(saved ? [account.id,account.id,account.id] : [account.id,account.id,account.id,account.id,account.id,account.id,account.id])).all<Record<string,unknown>>()
           return json({ posts: rows.results ?? [], mode: view })
         }
         if (view === 'communities') {
@@ -80,6 +80,14 @@ export const Route = createFileRoute('/api/platform')({
           }
           return json({ community, role:role?.role ?? null, channels:channels.results ?? [], events:events.results ?? [], polls:(polls.results ?? []).map(p=>({...p,options:parseJson(String(p.options),[])})), channelId, messages })
         }
+        if (view === 'highlights') {
+          const [highlights,items,stories] = await Promise.all([
+            db.prepare('SELECT id,title,cover_asset_id AS coverAssetId,created_at AS createdAt FROM eth_story_highlights WHERE account_id=? ORDER BY created_at DESC').bind(account.id).all<Record<string,unknown>>(),
+            db.prepare('SELECT i.id,i.highlight_id AS highlightId,i.media_asset_id AS mediaAssetId,i.caption,i.original_created_at AS originalCreatedAt FROM eth_story_highlight_items i JOIN eth_story_highlights h ON h.id=i.highlight_id WHERE h.account_id=? ORDER BY i.sort_order,i.original_created_at').bind(account.id).all<Record<string,unknown>>(),
+            db.prepare('SELECT id,media_asset_id AS mediaAssetId,caption,created_at AS createdAt FROM eth_social_stories WHERE account_id=? AND expires_at>? ORDER BY created_at DESC').bind(account.id,Date.now()).all<Record<string,unknown>>(),
+          ])
+          return json({ highlights: (highlights.results ?? []).map(h=>({...h,items:(items.results ?? []).filter(i=>i.highlightId===h.id)})), stories:stories.results ?? [] })
+        }
         if (view === 'arcade') {
           const [claims,transactions] = await Promise.all([
             db.prepare('SELECT claim_date AS claimDate,amount FROM eth_arcade_daily_claims WHERE account_id=? ORDER BY claim_date DESC LIMIT 8').bind(account.id).all<Record<string,unknown>>(),
@@ -103,7 +111,9 @@ export const Route = createFileRoute('/api/platform')({
         if (action === 'save_preferences') {
           const clean = safePreferences(body.preferences)
           await db.prepare('INSERT INTO eth_user_preferences (account_id,preferences,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET preferences=excluded.preferences,updated_at=excluded.updated_at').bind(account.id,JSON.stringify(clean),now).run()
-          await db.prepare('UPDATE eth_profiles SET visibility=?,status=?,accent=?,layout=?,updated_at=? WHERE id=(SELECT profile_id FROM profiles WHERE account_id=? LIMIT 1)').bind(clean.privacy.profileVisibility,[clean.profile.statusEmoji,clean.profile.statusText].filter(Boolean).join(' ').slice(0,100)||null,clean.profile.accent,clean.profile.layout,now,account.id).run()
+          const widgets = new Set(clean.profile.widgets)
+          const customization = { showBio: widgets.has('about'), showProjects: widgets.has('projects'), showSkills: widgets.has('skills'), showLinks: widgets.has('socials'), showMeta: widgets.has('statistics'), showReactions: widgets.has('achievements'), showDiscordWidget: widgets.has('activity'), themePreset: clean.profile.theme }
+          await db.prepare('UPDATE eth_profiles SET visibility=?,status=?,accent=?,layout=?,customization=json_patch(COALESCE(customization, \'{}\'), ?),updated_at=? WHERE id=(SELECT profile_id FROM profiles WHERE account_id=? LIMIT 1)').bind(clean.privacy.profileVisibility,[clean.profile.statusEmoji,clean.profile.statusText].filter(Boolean).join(' ').slice(0,100)||null,clean.profile.accent,clean.profile.layout,JSON.stringify(customization),now,account.id).run()
           return json({ok:true,preferences:clean})
         }
         if (action === 'close_friend_add' || action === 'close_friend_remove') {
@@ -122,6 +132,22 @@ export const Route = createFileRoute('/api/platform')({
           if (action==='remove_bookmark') await db.prepare('DELETE FROM eth_social_bookmarks WHERE account_id=? AND post_id=?').bind(account.id,postId).run()
           if (action==='repost_post') await db.prepare('INSERT INTO eth_social_reposts (account_id,post_id,comment,created_at) VALUES (?,?,?,?) ON CONFLICT(account_id,post_id) DO UPDATE SET comment=excluded.comment,created_at=excluded.created_at').bind(account.id,postId,typeof body.comment==='string'?body.comment.trim().slice(0,280):'',now).run()
           if (action==='remove_repost') await db.prepare('DELETE FROM eth_social_reposts WHERE account_id=? AND post_id=?').bind(account.id,postId).run()
+          return json({ok:true})
+        }
+        if (action==='create_highlight') {
+          const title=typeof body.title==='string'?body.title.trim().slice(0,40):''
+          const storyIds=Array.isArray(body.storyIds)?[...new Set(body.storyIds.filter((x):x is string=>typeof x==='string'))].slice(0,20):[]
+          if (title.length<1||!storyIds.length) return json({error:'Choose a title and at least one story.'},400)
+          const stories=await db.prepare('SELECT id,media_asset_id,caption,created_at FROM eth_social_stories WHERE account_id=? AND id IN ('+storyIds.map(()=>'?').join(',')+')').bind(account.id,...storyIds).all<{id:string;media_asset_id:string;caption:string;created_at:number}>()
+          if ((stories.results ?? []).length!==storyIds.length) return json({error:'One or more stories are unavailable.'},404)
+          const id=crypto.randomUUID()
+          await db.prepare('INSERT INTO eth_story_highlights (id,account_id,title,cover_asset_id,created_at) VALUES (?,?,?,?,?)').bind(id,account.id,title,stories.results?.[0]?.media_asset_id ?? null,now).run()
+          await db.batch((stories.results ?? []).map((story,index)=>db.prepare('INSERT INTO eth_story_highlight_items (id,highlight_id,media_asset_id,caption,original_created_at,sort_order) VALUES (?,?,?,?,?,?)').bind(crypto.randomUUID(),id,story.media_asset_id,story.caption,story.created_at,index)))
+          return json({ok:true,highlightId:id})
+        }
+        if (action==='delete_highlight') {
+          const id=String(body.highlightId ?? '')
+          await db.prepare('DELETE FROM eth_story_highlights WHERE id=? AND account_id=?').bind(id,account.id).run()
           return json({ok:true})
         }
         if (action==='report') {

@@ -97,11 +97,12 @@ export const Route = createFileRoute('/api/platform')({
           return json({sessions:(rows.results ?? []).map(row=>({...row,current:row.id===account.session_id}))})
         }
         if (view === 'arcade') {
-          const [claims,transactions] = await Promise.all([
+          const [claims,transactions,achievements] = await Promise.all([
             db.prepare('SELECT claim_date AS claimDate,amount FROM eth_arcade_daily_claims WHERE account_id=? ORDER BY claim_date DESC LIMIT 8').bind(account.id).all<Record<string,unknown>>(),
             db.prepare('SELECT id,amount,kind,note,created_at AS createdAt FROM eth_arcade_transactions WHERE account_id=? ORDER BY created_at DESC LIMIT 30').bind(account.id).all<Record<string,unknown>>(),
+            db.prepare('SELECT achievement_id AS achievementId,unlocked_at AS unlockedAt FROM eth_arcade_achievements WHERE account_id=? ORDER BY unlocked_at DESC').bind(account.id).all<Record<string,unknown>>(),
           ])
-          return json({claims:claims.results ?? [],transactions:transactions.results ?? []})
+          return json({claims:claims.results ?? [],transactions:transactions.results ?? [],achievements:achievements.results ?? []})
         }
         return json({error:'Unknown platform view.'},400)
       } catch (error) { console.error('ETH platform load failed:',error); return json({error:'Could not load ETH data.'},500) }
@@ -266,9 +267,21 @@ export const Route = createFileRoute('/api/platform')({
           return json({ok:true})
         }
         if (action==='daily_reward') {
-          const today=new Date(now).toISOString().slice(0,10), yesterday=new Date(now-86400000).toISOString().slice(0,10), prev=await db.prepare('SELECT 1 AS found FROM eth_arcade_daily_claims WHERE account_id=? AND claim_date=?').bind(account.id,yesterday).first<{found:number}>(), recent=await db.prepare('SELECT COUNT(*) AS total FROM eth_arcade_daily_claims WHERE account_id=? AND claim_date>=?').bind(account.id,new Date(now-7*86400000).toISOString().slice(0,10)).first<{total:number}>(), amount=100+Math.min(7,prev?(recent?.total ?? 0)+1:1)*25, id=crypto.randomUUID()
-          try { await db.batch([db.prepare('INSERT INTO eth_arcade_daily_claims (account_id,claim_date,amount,created_at) VALUES (?,?,?,?)').bind(account.id,today,amount,now),db.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'daily_reward','Daily Arcade reward',?)").bind(id,account.id,amount,now)]) } catch { return json({error:'You already claimed today’s reward.'},409) }
-          return json({ok:true,amount,claimDate:today})
+          const today=new Date(now).toISOString().slice(0,10), yesterday=new Date(now-86400000).toISOString().slice(0,10)
+          const history=await db.prepare('SELECT claim_date AS claimDate FROM eth_arcade_daily_claims WHERE account_id=? ORDER BY claim_date DESC LIMIT 40').bind(account.id).all<{claimDate:string}>()
+          const prior=history.results ?? []
+          let streak=1
+          if(prior[0]?.claimDate===yesterday){let expected=now-86400000;for(const claim of prior){if(claim.claimDate===new Date(expected).toISOString().slice(0,10)){streak++;expected-=86400000}else if(claim.claimDate<new Date(expected).toISOString().slice(0,10))break}}
+          const amount=100+Math.min(7,streak)*25,id=crypto.randomUUID()
+          const statements=[db.prepare('INSERT INTO eth_arcade_daily_claims (account_id,claim_date,amount,created_at) VALUES (?,?,?,?)').bind(account.id,today,amount,now),db.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'daily_reward','Daily Arcade reward',?)").bind(id,account.id,amount,now)]
+          const unlocked:string[]=[]
+          if(prior.length===0)unlocked.push('first_reward')
+          if(streak>=3)unlocked.push('streak_3')
+          if(streak>=7)unlocked.push('streak_7')
+          if(streak>=30)unlocked.push('streak_30')
+          for(const achievementId of unlocked)statements.push(db.prepare('INSERT OR IGNORE INTO eth_arcade_achievements (account_id,achievement_id,unlocked_at) VALUES (?,?,?)').bind(account.id,achievementId,now))
+          try { await db.batch(statements) } catch { return json({error:'You already claimed today’s reward.'},409) }
+          return json({ok:true,amount,claimDate:today,streak,unlocked})
         }
         return json({error:'Unknown platform action.'},400)
       } catch (error) { console.error('ETH platform action failed:',error); return json({error:'Could not complete that action.'},500) }

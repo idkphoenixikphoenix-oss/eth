@@ -14,7 +14,7 @@ export const Route = createFileRoute('/owner')({
   component: OwnerLayout,
 })
 
-type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' | '/owner/discord' | '/owner/admins' | '/owner/invitations' | '/owner/badges' | '/owner/arcade' | '/owner/community'; href?: string }
+type Item = { label: string; icon: LucideIcon; to?: '/owner' | '/owner/members' | '/owner/profiles' | '/owner/music' | '/owner/discord' | '/owner/admins' | '/owner/invitations' | '/owner/badges' | '/owner/arcade' | '/owner/community' | '/owner/appeals'; href?: string }
 const groups: { title: string; items: Item[] }[] = [
   { title: 'Overview', items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/owner' }] },
   {
@@ -47,7 +47,7 @@ const groups: { title: string; items: Item[] }[] = [
       { label: 'Comments', icon: MessagesSquare, href: '/owner/tools/comments' },
       { label: 'Reactions', icon: ThumbsUp, href: '/owner/tools/reactions' },
       { label: 'Arcade', icon: Sparkles, to: '/owner/arcade' },
-      { label: 'Reports & moderation', icon: ShieldCheck, to: '/owner/community' },
+      { label: 'Reports & moderation', icon: ShieldCheck, to: '/owner/community' },\n      { label: 'Member appeals', icon: ShieldCheck, to: '/owner/appeals' },
       { label: 'Announcements', icon: BellRing, href: '/owner/announcements' },
     ],
   },
@@ -73,7 +73,7 @@ function Nav({ primaryOwner, permissions }: { primaryOwner: boolean; permissions
           <ul>
             {g.items.filter((item) => {
             const required = item.label === 'Dashboard' ? 'dashboard' : item.label === 'Members' ? 'members' : item.label === 'Discord identities' ? 'discord' : item.label === 'Profiles' ? 'profiles' : item.label === 'Global music' ? 'music' : null
-            return (item.to !== '/owner/admins' || primaryOwner) && (item.label !== 'Invitations' || primaryOwner) && (item.label !== 'Badges' || primaryOwner) && (item.label !== 'Arcade' || primaryOwner) && (item.label !== 'Reports & moderation' || primaryOwner) && (!item.href || primaryOwner) && (!required || primaryOwner || permissions.includes(required))
+            return (item.to !== '/owner/admins' || primaryOwner) && (item.label !== 'Invitations' || primaryOwner) && (item.label !== 'Badges' || primaryOwner) && (item.label !== 'Arcade' || primaryOwner) && (item.label !== 'Reports & moderation' || primaryOwner) && (item.label !== 'Member appeals' || primaryOwner) && (!item.href || primaryOwner) && (!required || primaryOwner || permissions.includes(required))
           }).map((i) => (
               <li key={i.label}>
                 {i.to ? (

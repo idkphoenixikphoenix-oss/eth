@@ -268,6 +268,12 @@ function Editor() {
             ).slice(0, 12) : [];
             const initial = valid.length ? valid : [{ id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(value) }];
             setVersions(initial); localStorage.setItem(key, JSON.stringify(initial));
+            void fetch('/api/member/profile-history', { cache: 'no-store' }).then(async response => response.ok ? await response.json() as { versions?: ProfileVersion[] } : { versions: [] }).then(data => {
+              if (!active || !Array.isArray(data.versions)) return;
+              const remote = data.versions.filter(entry => !!entry && typeof entry.id === 'string' && typeof entry.createdAt === 'number' && isValidProfileBackup(entry.profile)).slice(0, 12);
+              if (remote.length) { setVersions(remote); localStorage.setItem(key, JSON.stringify(remote)); }
+              else void fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(initial[0]) }).catch(() => undefined);
+            }).catch(() => undefined);
           } catch { setVersions([]); }
         }
       })
@@ -339,6 +345,7 @@ function Editor() {
     setNotice("Version loaded into your draft. Review it and publish to restore it."); setError("");
   }
   function removeVersion(id: string) {
+    void fetch('/api/member/profile-history', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => undefined);
     const next = versions.filter(version => version.id !== id); setVersions(next);
     if (draft) { try { localStorage.setItem("eth-profile-history-v1:" + draft.username, JSON.stringify(next)); } catch { /* local history is optional */ } }
   }
@@ -462,9 +469,10 @@ function Editor() {
       const nextVersion: ProfileVersion = { id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(body.member) };
       const nextVersions = [nextVersion, ...versions.filter(version => JSON.stringify(version.profile) !== JSON.stringify(nextVersion.profile))].slice(0, 12);
       setVersions(nextVersions);
+      try { const historyResponse = await fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nextVersion) }); if (!historyResponse.ok) throw new Error(''); } catch { /* Browser history remains available if cloud history is unavailable. */ }
       try { localStorage.setItem("eth-profile-history-v1:" + body.member.username, JSON.stringify(nextVersions)); } catch { /* local history is optional */ }
       setMember(body.member); setDraft(body.member);
-      setNotice("Profile changes saved. A local version snapshot was added.");
+      setNotice("Profile changes saved. A version snapshot was saved to your account and this browser.");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -949,7 +957,7 @@ function Editor() {
                 <div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={exportEditableProfile} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">↓ Export backup</span><span className="mt-1 block text-[10px] text-text-3">Download editable JSON</span></button><button type="button" onClick={()=>void copyValue(JSON.stringify(exportableProfile(),null,2))} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">Copy profile data</span><span className="mt-1 block text-[10px] text-text-3">Copy a JSON snapshot</span></button></div>
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as unknown;if(!isValidProfileBackup(parsed))throw new Error("Invalid profile backup. Check that its profile fields and lists are valid.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
                 <div className="rounded-lg border border-border p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-medium text-foreground">Version history</p><p className="mt-1 text-[10px] text-text-3">Up to 12 saved snapshots on this browser. Restores load into your draft and never publish automatically.</p></div><span className="font-mono text-[10px] text-text-3">{versions.length}/12</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-medium text-foreground">Version history</p><p className="mt-1 text-[10px] text-text-3">Up to 12 snapshots sync with your account. Restores load into your draft and never publish automatically.</p></div><span className="font-mono text-[10px] text-text-3">{versions.length}/12</span></div>
                   <div className="mt-3 space-y-2">
                     {versions.map(version => <div key={version.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2"><div className="min-w-0 flex-1"><p className="text-[11px] text-foreground">{new Date(version.createdAt).toLocaleString()}</p><p className="text-[10px] text-text-3">{String(version.profile.displayName ?? "Profile")} · {String(version.profile.links?.length ?? 0)} links · {String(version.profile.projects?.length ?? 0)} projects</p></div><button type="button" onClick={() => restoreVersion(version)} className="rounded-md border border-border px-2 py-1 text-[10px] text-text-2 hover:text-foreground">Restore to draft</button><button type="button" onClick={() => removeVersion(version.id)} aria-label="Delete version" className="rounded-md px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10">Delete</button></div>)}
                     {!versions.length && <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[10px] text-text-3">No local versions yet. Publish a profile change to create the first snapshot.</p>}

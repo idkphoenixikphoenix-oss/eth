@@ -52,14 +52,15 @@ export const Route = createFileRoute('/api/arcade-wallet')({
         if (!account) return json({ error: 'Sign in to access your Arcade wallet.' },401)
         await ensureWallet(account.id)
         const db = database()
-        const [wallet,transactions,achievements,inventory,leaderboard] = await Promise.all([
+        const [wallet,transactions,achievements,inventory,leaderboard,tournaments] = await Promise.all([
           db.prepare('SELECT balance FROM eth_arcade_wallets WHERE account_id=?').bind(account.id).first<{balance:number}>(),
           db.prepare('SELECT id,amount,kind,note,created_at AS createdAt FROM eth_arcade_transactions WHERE account_id=? ORDER BY created_at DESC LIMIT 50').bind(account.id).all<Record<string,unknown>>(),
           db.prepare('SELECT achievement_id AS achievementId,unlocked_at AS unlockedAt FROM eth_arcade_achievements WHERE account_id=? ORDER BY unlocked_at DESC').bind(account.id).all<Record<string,unknown>>(),
           db.prepare('SELECT item_key AS itemKey,quantity FROM eth_arcade_inventory WHERE account_id=? AND quantity>0 ORDER BY item_key').bind(account.id).all<Record<string,unknown>>(),
           db.prepare("SELECT a.username,a.display_name AS displayName,w.balance FROM eth_arcade_wallets w JOIN accounts a ON a.id=w.account_id JOIN profiles p ON p.account_id=a.id JOIN eth_profiles ep ON ep.id=p.id WHERE a.account_status='active' AND ep.account_state='active' AND ep.visibility='public' ORDER BY w.balance DESC LIMIT 10").all<Record<string,unknown>>(),
+          db.prepare("SELECT t.id,t.title,t.description,t.game,t.entry_fee AS entryFee,t.prize_pool AS prizePool,t.starts_at AS startsAt,t.ends_at AS endsAt,t.status,(SELECT COUNT(*) FROM eth_arcade_tournament_entries e WHERE e.tournament_id=t.id) AS participants,EXISTS(SELECT 1 FROM eth_arcade_tournament_entries mine WHERE mine.tournament_id=t.id AND mine.account_id=?) AS joined,(SELECT score FROM eth_arcade_tournament_entries mine WHERE mine.tournament_id=t.id AND mine.account_id=?) AS myScore FROM eth_arcade_tournaments t WHERE t.status IN ('scheduled','active') AND t.ends_at>? ORDER BY t.starts_at LIMIT 12").bind(account.id,account.id,Date.now()).all<Record<string,unknown>>(),
         ])
-        return json({ balance:Number(wallet?.balance ?? 0),transactions:transactions.results ?? [],achievements:achievements.results ?? [],inventory:inventory.results ?? [],leaderboard:leaderboard.results ?? [],market })
+        return json({ balance:Number(wallet?.balance ?? 0),transactions:transactions.results ?? [],achievements:achievements.results ?? [],inventory:inventory.results ?? [],leaderboard:leaderboard.results ?? [],tournaments:tournaments.results ?? [],market })
       } catch (error) {
         console.error('Arcade wallet load failed:',error)
         return json({error:'Could not load your Arcade wallet.'},500)
@@ -77,6 +78,25 @@ export const Route = createFileRoute('/api/arcade-wallet')({
         const action = String(body.action ?? '')
         const now = Date.now()
         const stake = Number(body.stake)
+        if (action === 'join_tournament') {
+          const tournamentId=String(body.tournamentId ?? '')
+          const tournament=await db.prepare("SELECT id,game,entry_fee AS entryFee,prize_pool AS prizePool,starts_at AS startsAt,ends_at AS endsAt,status FROM eth_arcade_tournaments WHERE id=?").bind(tournamentId).first<{id:string;game:string;entryFee:number;prizePool:number;startsAt:number;endsAt:number;status:string}>()
+          if (!tournament||!['scheduled','active'].includes(tournament.status)||tournament.startsAt>now||tournament.endsAt<=now) return json({error:'This tournament is not accepting entries right now.'},409)
+          const existing=await db.prepare('SELECT 1 AS found FROM eth_arcade_tournament_entries WHERE tournament_id=? AND account_id=?').bind(tournamentId,account.id).first<{found:number}>()
+          if(existing)return json({error:'You already joined this tournament.'},409)
+          if(tournament.entryFee>0&&!await debit(account.id,tournament.entryFee))return json({error:'Not enough credits for the entry fee.'},409)
+          try {
+            await db.batch([
+              db.prepare('INSERT INTO eth_arcade_tournament_entries (tournament_id,account_id,score,joined_at) VALUES (?,?,0,?)').bind(tournamentId,account.id,now),
+              db.prepare('UPDATE eth_arcade_tournaments SET prize_pool=prize_pool+? WHERE id=?').bind(tournament.entryFee,tournamentId),
+            ])
+          } catch {
+            if(tournament.entryFee>0)await credit(account.id,tournament.entryFee)
+            return json({error:'Could not join this tournament.'},409)
+          }
+          if(tournament.entryFee>0)await log(account.id,-tournament.entryFee,'tournament_entry','Entry fee · '+tournament.game)
+          return json({ok:true,balance:await getBalance(account.id)})
+        }
         if (action === 'play') {
           const game = String(body.game ?? '')
           if (!Number.isSafeInteger(stake)||stake<10||stake>100000) return json({error:'Stake must be between 10 and 100,000 credits.'},400)
@@ -107,6 +127,7 @@ export const Route = createFileRoute('/api/arcade-wallet')({
           if (payout) await credit(account.id,payout)
           await log(account.id,-stake,'game_bet',game+' stake')
           if (payout) await log(account.id,payout,'game_payout',game+' payout')
+          await db.prepare("UPDATE eth_arcade_tournament_entries SET score=score+? WHERE account_id=? AND tournament_id IN (SELECT id FROM eth_arcade_tournaments WHERE game=? AND status IN ('scheduled','active') AND starts_at<=? AND ends_at>?)").bind(Math.max(0,payout-stake),account.id,game,now,now).run()
           return json({ok:true,balance:await getBalance(account.id),payout,net:payout-stake,...result})
         }
         if (action === 'start_mines') {
@@ -147,6 +168,7 @@ export const Route = createFileRoute('/api/arcade-wallet')({
           await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active'").bind(payout,now,roundId,account.id).run()
           await credit(account.id,payout)
           await log(account.id,payout,'game_payout','Mines cash out')
+          await db.prepare("UPDATE eth_arcade_tournament_entries SET score=score+? WHERE account_id=? AND tournament_id IN (SELECT id FROM eth_arcade_tournaments WHERE game='mines' AND status IN ('scheduled','active') AND starts_at<=? AND ends_at>?)").bind(Math.max(0,payout-round.stake),account.id,now,now).run()
           return json({ok:true,payout,balance:await getBalance(account.id)})
         }
         if (action === 'start_crash') {
@@ -173,6 +195,7 @@ export const Route = createFileRoute('/api/arcade-wallet')({
           await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active'").bind(payout,now,roundId,account.id).run()
           await credit(account.id,payout)
           await log(account.id,payout,'game_payout','Crash cash out at '+current.toFixed(2)+'x')
+          await db.prepare("UPDATE eth_arcade_tournament_entries SET score=score+? WHERE account_id=? AND tournament_id IN (SELECT id FROM eth_arcade_tournaments WHERE game='crash' AND status IN ('scheduled','active') AND starts_at<=? AND ends_at>?)").bind(Math.max(0,payout-round.stake),account.id,now,now).run()
           return json({ok:true,payout,multiplier:Number(current.toFixed(2)),balance:await getBalance(account.id)})
         }
         if (action === 'trade') {

@@ -180,7 +180,7 @@ export const Route = createFileRoute('/api/social')({
           if (blocked) return json({ error: 'This conversation is unavailable.' }, 403)
           const participants = await db.prepare(`
             SELECT a.id, ep.username, ep.display_name AS displayName, ep.avatar_url AS avatarUrl,
-                   ep.accent, sp.role, sp.joined_at AS joinedAt
+                   ep.accent, sp.role, sp.joined_at AS joinedAt, sp.typing_until AS typingUntil
             FROM eth_social_participants sp JOIN accounts a ON a.id = sp.account_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
             WHERE sp.conversation_id = ? ORDER BY CASE WHEN sp.role = 'admin' THEN 0 ELSE 1 END, sp.joined_at
@@ -227,7 +227,7 @@ export const Route = createFileRoute('/api/social')({
         const body = await request.json() as Record<string, unknown>
         const action = String(body.action ?? '')
         const now = Date.now()
-        if (!(await allowRateLimitedAction('social:' + action, account.id, action === 'send_message' ? 60 : 30, 60 * 60 * 1000)))
+        if (!(await allowRateLimitedAction('social:' + action, account.id, action === 'typing' ? 60 : action === 'send_message' ? 60 : 30, action === 'typing' ? 60 * 1000 : 60 * 60 * 1000)))
           return json({ error: 'You are doing that too quickly. Try again later.' }, 429)
 
         if (action === 'create_group') {

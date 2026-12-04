@@ -429,11 +429,12 @@ export const Route = createFileRoute('/api/social')({
             JOIN eth_profiles ep ON ep.id = p.id
             WHERE s.id = ? AND s.expires_at > ? AND a.account_status = 'active'
               AND ep.account_state = 'active' AND (a.id = ? OR ep.visibility IN ('public','unlisted'))
+              AND (s.audience = 'public' OR a.id = ? OR EXISTS(SELECT 1 FROM eth_social_close_friends cf WHERE cf.account_id = s.account_id AND cf.friend_id = ?))
               AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b
                 WHERE (b.blocker_id = ? AND b.blocked_id = a.id)
                    OR (b.blocker_id = a.id AND b.blocked_id = ?))
             LIMIT 1
-          `).bind(storyId, now, account.id, account.id, account.id).first<{ account_id: string }>()
+          `).bind(storyId, now, account.id, account.id, account.id, account.id, account.id).first<{ account_id: string }>()
           if (!story) return json({ error: 'Story unavailable.' }, 404)
           if (story.account_id !== account.id) await db.prepare('INSERT OR IGNORE INTO eth_social_story_views (story_id, viewer_id, viewed_at) VALUES (?, ?, ?)').bind(storyId, account.id, now).run()
           return json({ ok: true })

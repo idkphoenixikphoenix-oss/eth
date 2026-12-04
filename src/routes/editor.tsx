@@ -272,7 +272,7 @@ function Editor() {
               if (!active || !Array.isArray(data.versions)) return;
               const remote = data.versions.filter(entry => !!entry && typeof entry.id === 'string' && typeof entry.createdAt === 'number' && isValidProfileBackup(entry.profile)).slice(0, 12);
               if (remote.length) { setVersions(remote); localStorage.setItem(key, JSON.stringify(remote)); }
-              else void fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(initial[0]) }).catch(() => undefined);
+              else void Promise.all(initial.map(version => fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(version) }).catch(() => undefined)));
             }).catch(() => undefined);
           } catch { setVersions([]); }
         }
@@ -469,10 +469,11 @@ function Editor() {
       const nextVersion: ProfileVersion = { id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(body.member) };
       const nextVersions = [nextVersion, ...versions.filter(version => JSON.stringify(version.profile) !== JSON.stringify(nextVersion.profile))].slice(0, 12);
       setVersions(nextVersions);
-      try { const historyResponse = await fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nextVersion) }); if (!historyResponse.ok) throw new Error(''); } catch { /* Browser history remains available if cloud history is unavailable. */ }
+      let cloudHistorySaved = false;
+      try { const historyResponse = await fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nextVersion) }); cloudHistorySaved = historyResponse.ok; } catch { /* Browser history remains available if cloud history is unavailable. */ }
       try { localStorage.setItem("eth-profile-history-v1:" + body.member.username, JSON.stringify(nextVersions)); } catch { /* local history is optional */ }
       setMember(body.member); setDraft(body.member);
-      setNotice("Profile changes saved. A version snapshot was saved to your account and this browser.");
+      setNotice(cloudHistorySaved ? "Profile changes saved. Version history synced to your account and this browser." : "Profile saved. A browser-local snapshot was added; cloud history could not sync.");
     } catch (cause) {
       setError(
         cause instanceof Error

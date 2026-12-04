@@ -102,6 +102,9 @@ export const Route = createFileRoute('/api/social')({
                      ep.avatar_url AS avatarUrl, ep.accent,
                      (SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id = p.id) AS likes,
                      (SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id = p.id) AS comments,
+                     (SELECT COUNT(*) FROM eth_social_reposts rr WHERE rr.post_id = p.id) AS reposts,
+                     EXISTS(SELECT 1 FROM eth_social_bookmarks b WHERE b.post_id = p.id AND b.account_id = ?) AS bookmarked,
+                     EXISTS(SELECT 1 FROM eth_social_reposts mine WHERE mine.post_id = p.id AND mine.account_id = ?) AS reposted,
                      EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id = p.id AND r.account_id = ?) AS liked
               FROM eth_social_posts p
               LEFT JOIN media_assets ma ON ma.id = p.media_asset_id
@@ -112,7 +115,7 @@ export const Route = createFileRoute('/api/social')({
                 AND ep.visibility IN ('public','unlisted')
                 AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = ?))
               ORDER BY p.created_at DESC LIMIT 60
-            `).bind(account.id, account.id, account.id).all<Record<string, unknown>>(),
+            `).bind(account.id, account.id, account.id, account.id, account.id).all<Record<string, unknown>>(),
             db.prepare(`
               SELECT c.id AS conversationId, c.title, c.title IS NOT NULL AS isGroup, c.avatar_asset_id AS groupAvatarAssetId,
                      (SELECT COUNT(*) FROM eth_social_participants cp WHERE cp.conversation_id = c.id) AS participantCount,
@@ -196,6 +199,7 @@ export const Route = createFileRoute('/api/social')({
                    ep.display_name AS senderDisplayName, ep.avatar_url AS senderAvatarUrl,
                    m.sender_id = ? AS mine, m.edited_at AS editedAt, m.parent_id AS parentId,
                    m.pinned_at AS pinnedAt, m.forwarded_from_id AS forwardedFromId,
+                   (SELECT COUNT(*) FROM eth_social_participants readers WHERE readers.conversation_id = m.conversation_id AND readers.account_id <> m.sender_id AND readers.last_read_at >= m.created_at) AS readByCount,
                    (SELECT mr.reaction FROM eth_social_message_reactions mr WHERE mr.message_id = m.id AND mr.account_id = ?) AS myReaction
             FROM eth_social_messages m LEFT JOIN media_assets ma ON ma.id = m.media_asset_id JOIN accounts a ON a.id = m.sender_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id

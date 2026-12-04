@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Check, Gift, Save, ShieldCheck, UserRoundPlus } from 'lucide-react'
 
 export const Route = createFileRoute('/owner/arcade')({ component: ArcadeSettings })
+type Grant = { id:string; username:string; displayName:string; amount:number; grantedBy:string; createdAt:string | Date }
 type Config = { enabled: boolean; tabLabel: string; pageTitle: string; subtitle: string; games: Record<string, boolean>; gameTitles: Record<string, string>; badges: { id: string; name: string; icon: string }[] }
 const defaults: Config = { enabled: true, tabLabel: 'Arcade', pageTitle: 'ETH Arcade', subtitle: 'A little risk. Absolutely nothing at stake.', games: { mines: true, coinflip: true, dice: true, slots: true, crash: true, market: true }, gameTitles: {}, badges: [{ id: 'arcade-member', name: 'Arcade Member', icon: '🎮' }, { id: 'high-roller', name: 'High Roller', icon: '💎' }, { id: 'market-maker', name: 'Market Maker', icon: '📈' }] }
 const games = [{ id: 'mines', name: 'Mines' }, { id: 'coinflip', name: 'Coinflip' }, { id: 'dice', name: 'Dice' }, { id: 'slots', name: 'Slots' }, { id: 'crash', name: 'Crash' }, { id: 'market', name: 'Paper Market' }]
@@ -15,9 +16,11 @@ function ArcadeSettings() {
   const [grantAmount, setGrantAmount] = useState('1000')
   const [grantBusy, setGrantBusy] = useState(false)
   const [grantMessage, setGrantMessage] = useState('')
+  const [grants, setGrants] = useState<Grant[]>([])
   useEffect(() => {
     fetch('/api/owner-settings?action=settings', { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Could not load settings.'); return await r.json() as { settings?: { arcade?: Partial<Config> } } }).then(data => setConfig({ ...defaults, ...data.settings?.arcade, games: { ...defaults.games, ...data.settings?.arcade?.games }, gameTitles: { ...data.settings?.arcade?.gameTitles }, badges: Array.isArray(data.settings?.arcade?.badges) ? data.settings.arcade.badges : defaults.badges })).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load settings.')).finally(() => setLoading(false))
   }, [])
+  useEffect(() => { fetch('/api/owner-settings?action=arcade-grants',{cache:'no-store'}).then(async r=>{if(!r.ok)throw new Error('Could not load grant history.');return await r.json() as {grants?:Grant[]}}).then(d=>setGrants(d.grants??[])).catch(()=>undefined) }, [])
   const update = (patch: Partial<Config>) => setConfig(current => ({ ...current, ...patch }))
   const save = async () => {
     setSaving(true); setMessage('')
@@ -48,6 +51,8 @@ function ArcadeSettings() {
           if (!response.ok) throw new Error(data.error || 'Could not grant credits.');
           setGrantMessage('Granted ' + Number(data.amount).toLocaleString() + ' credits to @' + data.member?.username + '.');
           setGrantUsername('');
+          const history = await fetch('/api/owner-settings?action=arcade-grants',{cache:'no-store'}).then(r=>r.ok?r.json():null) as {grants?:Grant[]}|null;
+          if (history?.grants) setGrants(history.grants);
         } catch (error) { setGrantMessage(error instanceof Error ? error.message : 'Could not grant credits.'); }
         finally { setGrantBusy(false); }
       }}>
@@ -56,6 +61,7 @@ function ArcadeSettings() {
         <div className="flex items-end"><button type="submit" disabled={grantBusy} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-300 px-4 py-2.5 text-xs font-semibold text-black disabled:opacity-50"><UserRoundPlus className="size-3.5"/>{grantBusy?"Granting…":"Give credits"}</button></div>
       </form>
       {grantMessage && <p role="status" className="text-xs text-text-2">{grantMessage}</p>}
+      <div className="border-t border-violet-300/10 pt-4"><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-semibold">Credit grant history</h3><span className="text-[10px] text-text-3">Latest 100 grants</span></div>{grants.length?<div className="max-h-72 divide-y divide-border overflow-y-auto">{grants.map(grant=><div key={grant.id} className="flex flex-wrap items-center gap-2 py-2 text-xs"><span className="min-w-0 flex-1 truncate">@{grant.username} <span className="text-text-3">· {grant.displayName}</span></span><span className="font-mono text-violet-200">+{Number(grant.amount).toLocaleString()}</span><span className="text-[10px] text-text-3">{new Date(grant.createdAt).toLocaleString()}</span></div>)}</div>:<p className="text-[11px] text-text-3">No credits have been granted yet.</p>}</div>
     </section>
     <section className="space-y-4 rounded-xl border border-border bg-eth-bg-2 p-5">
       <h2 className="text-sm font-semibold">Public tab & page</h2>

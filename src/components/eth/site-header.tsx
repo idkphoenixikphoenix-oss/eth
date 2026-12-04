@@ -38,6 +38,7 @@ function NotificationsLink({ mobile = false }: { mobile?: boolean }) {
       <Bell className="size-3.5" /> Notifications
       {unread > 0 && <span className="rounded-full bg-[#758DEB] px-1.5 py-0.5 font-mono text-[9px] leading-none text-white">{unread > 99 ? '99+' : unread}</span>}
     </Link>
+    </>
   )
 }
 
@@ -80,6 +81,7 @@ export function SiteHeader({ transparent }: { transparent?: boolean }) {
     return () => { active = false }
   }, [])
   return (
+    <>
     <header
       className={cn(
         'sticky top-0 z-40 border-b',

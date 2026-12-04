@@ -39,6 +39,9 @@ function Arcade() {
   const [account, setAccount] = useState<Account | null>(null)
   const [balance, setBalance] = useState(10000)
   const [grantsApplied, setGrantsApplied] = useState(0)
+  const [rewardsApplied, setRewardsApplied] = useState(0)
+  const [dailyClaimed, setDailyClaimed] = useState(false)
+  const [rewardClaiming, setRewardClaiming] = useState(false)
   const [game, setGame] = useState<string>('mines')
   const [notice, setNotice] = useState('Your demo wallet is ready.')
   const [mineMap, setMineMap] = useState<number[]>([])
@@ -65,13 +68,15 @@ function Arcade() {
     fetch('/api/auth/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => { if (active && data?.account) setAccount(data.account) }).catch(() => undefined)
     let restoredBalance: number | undefined
     let restoredGrantsApplied = 0
+    let restoredRewardsApplied = 0
     let restoredHoldings: Record<string, number> | undefined
     try {
       const saved = localStorage.getItem('eth-arcade-v1')
       if (saved) {
-        const data = JSON.parse(saved) as { balance?: number; grantsApplied?: number; holdings?: Record<string, number> }
+        const data = JSON.parse(saved) as { balance?: number; grantsApplied?: number; rewardsApplied?: number; holdings?: Record<string, number> }
         if (typeof data.balance === 'number' && Number.isFinite(data.balance)) restoredBalance = Math.max(0, Math.min(100000000, data.balance))
         if (typeof data.grantsApplied === 'number' && Number.isFinite(data.grantsApplied)) restoredGrantsApplied = Math.max(0, data.grantsApplied)
+        if (typeof data.rewardsApplied === 'number' && Number.isFinite(data.rewardsApplied)) restoredRewardsApplied = Math.max(0, data.rewardsApplied)
         if (data.holdings && typeof data.holdings === 'object') restoredHoldings = data.holdings
       }
     } catch { /* private browsing may disable storage */ }
@@ -79,6 +84,7 @@ function Arcade() {
       if (!active) return
       if (restoredBalance !== undefined) setBalance(restoredBalance)
       setGrantsApplied(restoredGrantsApplied)
+      setRewardsApplied(restoredRewardsApplied)
       if (restoredHoldings) setHoldings(restoredHoldings)
       setReady(true)
     })
@@ -88,13 +94,18 @@ function Arcade() {
       const delta = Math.max(0, total - restoredGrantsApplied)
       if (delta > 0) setBalance(current => Math.min(100000000, current + delta))
       setGrantsApplied(total)
+      const rewardTotal = Math.max(0, Math.floor(data.totalRewards ?? 0))
+      const rewardDelta = Math.max(0, rewardTotal - restoredRewardsApplied)
+      if (rewardDelta > 0) setBalance(current => Math.min(100000000, current + rewardDelta))
+      setRewardsApplied(rewardTotal)
     }).catch(() => undefined)
+    fetch('/api/platform?view=arcade', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => { if (active) setDailyClaimed((data?.claims ?? []).some((claim: {claimDate:string}) => claim.claimDate === new Date().toISOString().slice(0,10))) }).catch(() => undefined)
     return () => { active = false }
   }, [])
   useEffect(() => {
     if (!ready) return
-    try { localStorage.setItem('eth-arcade-v1', JSON.stringify({ balance, holdings, grantsApplied })) } catch { /* play session still works without storage */ }
-  }, [balance, holdings, grantsApplied, ready])
+    try { localStorage.setItem('eth-arcade-v1', JSON.stringify({ balance, holdings, grantsApplied, rewardsApplied })) } catch { /* play session still works without storage */ }
+  }, [balance, holdings, grantsApplied, rewardsApplied, ready])
   useEffect(() => {
     if (!crashActive) return
     const timer = window.setTimeout(() => {
@@ -116,6 +127,21 @@ function Arcade() {
   const activeBadges = config.badges ?? defaults.badges ?? []
   const multiplier = useMemo(() => revealed.length ? Math.min(25, 1 + revealed.length * 0.18 + mineCount * 0.07) : 1, [revealed.length, mineCount])
   const selectGame = (id: string) => { setGame(id); setNotice('Ready when you are.') }
+  const claimDailyReward = async () => {
+    if (!account || dailyClaimed || rewardClaiming) return
+    setRewardClaiming(true)
+    try {
+      const response = await fetch('/api/platform', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'daily_reward' }) })
+      const data = await response.json() as { amount?: number; error?: string }
+      if (!response.ok) { if (response.status === 409) setDailyClaimed(true); throw new Error(data.error || 'Could not claim your reward.') }
+      const amount = Math.max(0, Math.floor(data.amount ?? 0))
+      setBalance(current => Math.min(100000000, current + amount))
+      setRewardsApplied(current => current + amount)
+      setDailyClaimed(true)
+      setNotice('Daily reward claimed: ' + money(amount) + ' demo credits.')
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not claim your reward.') }
+    finally { setRewardClaiming(false) }
+  }
   const startMines = () => {
     if (mineStake < 10 || mineStake > balance) { setNotice('Choose a stake between 10 and your available credits.'); return }
     const positions = new Set<number>()
@@ -182,6 +208,7 @@ function Arcade() {
           </div>
         </div>
         <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200/15 bg-amber-100/[.035] px-4 py-3 text-xs text-amber-100/70"><ShieldCheck className="size-4 shrink-0 text-amber-200" /> Simulation only. Credits and coin prices are fictional, have no cash value, and cannot be purchased or withdrawn.</div>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/15 bg-emerald-100/[.025] p-3"><div><p className="text-sm font-medium">Daily reward</p><p className="mt-0.5 text-[11px] text-white/40">Claim a server-tracked bonus of demo credits each day.</p></div>{account?<button onClick={()=>void claimDailyReward()} disabled={dailyClaimed||rewardClaiming} className="rounded-md border border-emerald-200/20 px-3 py-2 text-xs text-emerald-100 disabled:opacity-40">{rewardClaiming?'Claiming…':dailyClaimed?'Claimed today':'Claim daily credits'}</button>:<a href="/login" className="rounded-md border border-border px-3 py-2 text-xs">Sign in to claim</a>}</div>
         {account && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-violet-300/15 bg-violet-300/[.04] p-3"><div className="min-w-0 flex-1"><p className="text-sm font-medium">{account.displayName || account.username}</p><p className="text-[11px] text-white/40">Signed-in member · arcade badges unlocked</p></div><div className="flex flex-wrap gap-2">{activeBadges.map(badge=><span key={badge.id} title={badge.name} className="inline-flex items-center gap-1.5 rounded-full border border-violet-200/15 bg-violet-200/[.06] px-2.5 py-1 text-[10px] text-violet-100">{/^https:\/\//i.test(badge.icon) ? <img src={badge.icon} alt="" className="size-4 rounded object-contain"/> : <span>{badge.icon}</span>}{badge.name}</span>)}</div></div>}
         <div className="grid gap-6 lg:grid-cols-[245px_minmax(0,1fr)]">
           <aside className="space-y-2">

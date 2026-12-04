@@ -123,6 +123,7 @@ export const Route = createFileRoute('/api/social')({
                      COALESCE(ep.accent, '#758DEB') AS accent,
                      m.body AS lastMessage, m.media_asset_id AS lastMediaAssetId,
                      m.created_at AS lastMessageAt, m.sender_id AS lastSenderId,
+                     mr.status AS requestStatus, mr.sender_id AS requestSenderId, mr.recipient_id AS requestRecipientId,
                      (SELECT COUNT(*) FROM eth_social_messages unread
                        WHERE unread.conversation_id = c.id AND unread.sender_id <> ?
                          AND unread.created_at > COALESCE(mine.last_read_at, 0)
@@ -130,6 +131,7 @@ export const Route = createFileRoute('/api/social')({
                      mine.pinned_at AS pinnedAt, mine.muted_until AS mutedUntil
               FROM eth_social_participants mine
               JOIN eth_social_conversations c ON c.id = mine.conversation_id
+              LEFT JOIN eth_social_message_requests mr ON mr.conversation_id = c.id
               LEFT JOIN accounts other ON other.id = (
                 SELECT sp.account_id FROM eth_social_participants sp
                 WHERE sp.conversation_id = c.id AND sp.account_id <> mine.account_id
@@ -165,9 +167,11 @@ export const Route = createFileRoute('/api/social')({
           const conversationInfo = await db.prepare(`
             SELECT c.title, c.title IS NOT NULL AS isGroup, c.description, c.avatar_asset_id AS avatarAssetId,
                    (SELECT COUNT(*) FROM eth_social_participants cp WHERE cp.conversation_id = c.id) AS participantCount,
-                   mine.role, mine.muted_until AS mutedUntil
+                   mine.role, mine.muted_until AS mutedUntil,
+                   mr.status AS requestStatus, mr.sender_id AS requestSenderId, mr.recipient_id AS requestRecipientId
             FROM eth_social_conversations c
             JOIN eth_social_participants mine ON mine.conversation_id = c.id AND mine.account_id = ?
+            LEFT JOIN eth_social_message_requests mr ON mr.conversation_id = c.id
             WHERE c.id = ? LIMIT 1
           `).bind(account.id, conversationId).first<Record<string, unknown>>()
           if (!conversationInfo) return json({ error: 'This conversation is unavailable.' }, 404)
@@ -280,12 +284,13 @@ export const Route = createFileRoute('/api/social')({
           if (await isBlocked(account.id, target.id)) return json({ error: 'This member is unavailable.' }, 403)
           const preferences = await db.prepare('SELECT preferences FROM eth_user_preferences WHERE account_id = ?').bind(target.id).first<{ preferences: string }>()
           let messagePolicy = 'everyone'
+          let requestRequired = false
           try { messagePolicy = JSON.parse(preferences?.preferences ?? '{}').privacy?.allowMessagesFrom ?? 'everyone' } catch { messagePolicy = 'everyone' }
           if (messagePolicy === 'nobody') return json({ error: 'This member is not accepting message requests.' }, 403)
           if (messagePolicy === 'following') {
             const senderProfile = await db.prepare('SELECT ep.id AS profileId FROM profiles p JOIN eth_profiles ep ON ep.id = p.id WHERE p.account_id = ? LIMIT 1').bind(account.id).first<{ profileId: string }>()
             const follows = senderProfile ? await db.prepare('SELECT 1 AS found FROM eth_profile_follows WHERE follower_id = ? AND profile_id = ? LIMIT 1').bind(target.id, senderProfile.profileId).first<{ found: number }>() : null
-            if (!follows) return json({ error: 'This member only accepts messages from people they follow.' }, 403)
+            if (!follows) requestRequired = true
           }
           const existing = await db.prepare(`
             SELECT c.id FROM eth_social_conversations c
@@ -296,7 +301,8 @@ export const Route = createFileRoute('/api/social')({
           `).bind(account.id, target.id).first<{ id: string }>()
           if (existing) {
             await db.prepare('UPDATE eth_social_participants SET archived_at = NULL WHERE conversation_id = ? AND account_id = ?').bind(existing.id, account.id).run()
-            return json({ ok: true, conversationId: existing.id })
+            const pending = await db.prepare('SELECT status FROM eth_social_message_requests WHERE conversation_id=?').bind(existing.id).first<{status:string}>()
+            return json({ ok: true, conversationId: existing.id, request: pending?.status === 'pending' })
           }
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_conversations (id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?)').bind(id, account.id, now, now).run()
@@ -375,6 +381,17 @@ export const Route = createFileRoute('/api/social')({
           else await db.prepare('INSERT INTO eth_social_message_reactions (message_id, account_id, reaction, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(message_id, account_id) DO UPDATE SET reaction = excluded.reaction, created_at = excluded.created_at').bind(messageId, account.id, reaction, now).run()
           return json({ ok: true })
         }
+        if (action === 'accept_message_request' || action === 'decline_message_request') {
+          const conversationId=String(body.conversationId ?? '')
+          const request=await db.prepare("SELECT recipient_id AS recipientId FROM eth_social_message_requests WHERE conversation_id=? AND status='pending'").bind(conversationId).first<{recipientId:string}>()
+          if(!request||request.recipientId!==account.id)return json({error:'Message request not found.'},404)
+          if(action==='accept_message_request') await db.prepare("UPDATE eth_social_message_requests SET status='accepted',updated_at=? WHERE conversation_id=?").bind(now,conversationId).run()
+          else {
+            await db.prepare("UPDATE eth_social_message_requests SET status='declined',updated_at=? WHERE conversation_id=?").bind(now,conversationId).run()
+            await db.prepare('UPDATE eth_social_participants SET archived_at=? WHERE conversation_id=? AND account_id=?').bind(now,conversationId,account.id).run()
+          }
+          return json({ok:true})
+        }
         if (action === 'pin_message') {
           const messageId = String(body.messageId ?? '')
           const target = await db.prepare('SELECT m.conversation_id,c.title,p.role FROM eth_social_messages m JOIN eth_social_conversations c ON c.id=m.conversation_id JOIN eth_social_participants p ON p.conversation_id=c.id AND p.account_id=? WHERE m.id=? AND m.deleted_at IS NULL').bind(account.id,messageId).first<{conversation_id:string;title:string|null;role:string}>()
@@ -415,6 +432,12 @@ export const Route = createFileRoute('/api/social')({
             WHERE sp.conversation_id = ? AND sp.account_id <> ? LIMIT 1
           `).bind(account.id, account.id, conversationId, account.id).first<{ found: number }>()
           if (!mine || blocked) return json({ error: 'Conversation not found.' }, 404)
+          const request = await db.prepare("SELECT sender_id AS senderId,recipient_id AS recipientId FROM eth_social_message_requests WHERE conversation_id=? AND status='pending'").bind(conversationId).first<{senderId:string;recipientId:string}>()
+          if (request) {
+            if (account.id === request.recipientId) return json({error:'Accept this message request before replying.'},403)
+            const sent = await db.prepare('SELECT COUNT(*) AS total FROM eth_social_messages WHERE conversation_id=? AND sender_id=? AND deleted_at IS NULL').bind(conversationId,account.id).first<{total:number}>()
+            if ((sent?.total ?? 0) >= 1) return json({error:'Your first message is sent. Wait for the member to accept your request.'},403)
+          }
           if (parentId && !await db.prepare('SELECT id FROM eth_social_messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL').bind(parentId, conversationId).first<{id:string}>()) return json({ error: 'Reply target not found.' }, 404)
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_messages (id, conversation_id, sender_id, body, media_asset_id, parent_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, conversationId, account.id, text, mediaId, parentId, now).run()

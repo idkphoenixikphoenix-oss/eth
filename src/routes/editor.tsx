@@ -259,22 +259,24 @@ function Editor() {
         if (active) {
           setMember(value);
           setDraft(value);
+          const key = "eth-profile-history-v1:" + value.username;
+          let initial: ProfileVersion[] = [{ id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(value) }];
           try {
-            const key = "eth-profile-history-v1:" + value.username;
             const stored = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
             const valid = Array.isArray(stored) ? stored.filter((entry): entry is ProfileVersion =>
               !!entry && typeof entry === "object" && typeof (entry as ProfileVersion).id === "string" &&
               typeof (entry as ProfileVersion).createdAt === "number" && isValidProfileBackup((entry as ProfileVersion).profile)
             ).slice(0, 12) : [];
-            const initial = valid.length ? valid : [{ id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(value) }];
-            setVersions(initial); localStorage.setItem(key, JSON.stringify(initial));
-            void fetch('/api/member/profile-history', { cache: 'no-store' }).then(async response => response.ok ? await response.json() as { versions?: ProfileVersion[] } : { versions: [] }).then(data => {
-              if (!active || !Array.isArray(data.versions)) return;
-              const remote = data.versions.filter(entry => !!entry && typeof entry.id === 'string' && typeof entry.createdAt === 'number' && isValidProfileBackup(entry.profile)).slice(0, 12);
-              if (remote.length) { setVersions(remote); localStorage.setItem(key, JSON.stringify(remote)); }
-              else void Promise.all(initial.map(version => fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(version) }).catch(() => undefined)));
-            }).catch(() => undefined);
-          } catch { setVersions([]); }
+            if (valid.length) initial = valid;
+            localStorage.setItem(key, JSON.stringify(initial));
+          } catch { /* Cloud history still works when browser storage is unavailable. */ }
+          setVersions(initial);
+          void fetch('/api/member/profile-history', { cache: 'no-store' }).then(async response => response.ok ? await response.json() as { versions?: ProfileVersion[] } : { versions: [] }).then(data => {
+            if (!active || !Array.isArray(data.versions)) return;
+            const remote = data.versions.filter(entry => !!entry && typeof entry.id === 'string' && typeof entry.createdAt === 'number' && isValidProfileBackup(entry.profile)).slice(0, 12);
+            if (remote.length) { setVersions(remote); try { localStorage.setItem(key, JSON.stringify(remote)); } catch { /* Optional local cache. */ } }
+            else void Promise.all(initial.map(version => fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(version) }).catch(() => undefined)));
+          }).catch(() => undefined);
         }
       })
       .catch((cause: unknown) => {

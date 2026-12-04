@@ -227,6 +227,7 @@ function editableProfileSnapshot(value: Member): Partial<Member> {
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
   const [versions, setVersions] = useState<ProfileVersion[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -284,6 +285,14 @@ function Editor() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try { setShowOnboarding(localStorage.getItem("eth-profile-onboarding-dismissed") !== "1"); }
+      catch { setShowOnboarding(true); }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -504,8 +513,24 @@ function Editor() {
       </div>
     );
 
+  const setupSteps = [
+    { label: "Add a profile image", done: Boolean(draft.avatarUrl), category: "avatar" as EditorCategory },
+    { label: "Write your introduction", done: Boolean(draft.bio.trim()), category: "bio" as EditorCategory },
+    { label: "Add a profile title", done: Boolean(draft.title?.trim()), category: "identity" as EditorCategory },
+    { label: "Add social links", done: draft.links.some(item => item.title.trim() && item.url.trim()), category: "links" as EditorCategory },
+    { label: "Showcase a project", done: draft.projects.some(item => item.title.trim()), category: "projects" as EditorCategory },
+    { label: "Add skills", done: draft.skills.length > 0, category: "skills" as EditorCategory },
+    { label: "Choose your profile design", done: draft.accent !== "#758DEB" || Boolean(draft.background) || draft.layout !== "default", category: "accent" as EditorCategory },
+  ];
+  const setupComplete = setupSteps.filter(step => step.done).length;
+
   return (
     <div className="space-y-6">
+      {showOnboarding && setupComplete < setupSteps.length && <section className="rounded-xl border border-border bg-eth-bg-2 p-4 sm:p-5" aria-labelledby="profile-setup-title">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-text-3">Getting started</p><h2 id="profile-setup-title" className="mt-1 text-sm font-semibold">Make your profile yours</h2><p className="mt-1 text-xs text-text-3">{setupComplete} of {setupSteps.length} essentials completed. Your changes stay in draft until you publish.</p></div><button type="button" onClick={() => { setShowOnboarding(false); try { localStorage.setItem("eth-profile-onboarding-dismissed", "1"); } catch { /* storage is optional */ } }} className="rounded-md px-2 py-1 text-[10px] text-text-3 hover:text-foreground">Dismiss</button></div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#758DEB] transition-all" style={{ width: (setupComplete / setupSteps.length * 100) + "%" }}/></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{setupSteps.map(step => <button key={step.label} type="button" onClick={() => setActiveCategory(step.category)} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-left transition hover:bg-white/[.035]"><span className={'grid size-5 shrink-0 place-items-center rounded-full border text-[10px] '+(step.done?'border-emerald-300/30 bg-emerald-300/10 text-emerald-200':'border-border text-text-3')}>{step.done?'✓':'·'}</span><span className="text-xs">{step.label}</span></button>)}</div>
+      </section>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-text-3 hover:text-text-2">

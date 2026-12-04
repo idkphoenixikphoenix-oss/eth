@@ -608,6 +608,7 @@ function PortfolioLayout({ m }: { m: Member }) {
         <Reactions m={m} />
       </aside>
       <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && <div>
         <Section title="Selected work">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
@@ -636,6 +637,7 @@ function MinimalLayout({ m }: { m: Member }) {
         <DiscordServerWidget m={m} />
       </div>
       <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section title="Projects">

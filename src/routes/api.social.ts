@@ -188,7 +188,8 @@ export const Route = createFileRoute('/api/social')({
             SELECT m.id, m.body, m.media_asset_id AS mediaAssetId, m.created_at AS createdAt,
                    m.sender_id AS senderId, ep.username AS senderUsername,
                    ep.display_name AS senderDisplayName, ep.avatar_url AS senderAvatarUrl,
-                   m.sender_id = ? AS mine, m.edited_at AS editedAt,
+                   m.sender_id = ? AS mine, m.edited_at AS editedAt, m.parent_id AS parentId,
+                   m.pinned_at AS pinnedAt, m.forwarded_from_id AS forwardedFromId,
                    (SELECT mr.reaction FROM eth_social_message_reactions mr WHERE mr.message_id = m.id AND mr.account_id = ?) AS myReaction
             FROM eth_social_messages m JOIN accounts a ON a.id = m.sender_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
@@ -360,6 +361,25 @@ export const Route = createFileRoute('/api/social')({
           else await db.prepare('INSERT INTO eth_social_message_reactions (message_id, account_id, reaction, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(message_id, account_id) DO UPDATE SET reaction = excluded.reaction, created_at = excluded.created_at').bind(messageId, account.id, reaction, now).run()
           return json({ ok: true })
         }
+        if (action === 'pin_message') {
+          const messageId = String(body.messageId ?? '')
+          const target = await db.prepare('SELECT m.conversation_id,c.title,p.role FROM eth_social_messages m JOIN eth_social_conversations c ON c.id=m.conversation_id JOIN eth_social_participants p ON p.conversation_id=c.id AND p.account_id=? WHERE m.id=? AND m.deleted_at IS NULL').bind(account.id,messageId).first<{conversation_id:string;title:string|null;role:string}>()
+          if (!target) return json({error:'Message not found.'},404)
+          if (target.title && !['owner','admin','moderator'].includes(target.role)) return json({error:'Only community moderators can pin group messages.'},403)
+          const current = await db.prepare('SELECT pinned_at FROM eth_social_messages WHERE id=?').bind(messageId).first<{pinned_at:number|null}>()
+          await db.prepare('UPDATE eth_social_messages SET pinned_at=? WHERE id=?').bind(current?.pinned_at ? null : now,messageId).run()
+          return json({ok:true,pinned:!current?.pinned_at})
+        }
+        if (action === 'forward_message') {
+          const messageId=String(body.messageId ?? ''), targetConversationId=String(body.targetConversationId ?? '')
+          const source=await db.prepare('SELECT m.body,m.media_asset_id AS mediaAssetId FROM eth_social_messages m JOIN eth_social_participants p ON p.conversation_id=m.conversation_id AND p.account_id=? WHERE m.id=? AND m.deleted_at IS NULL').bind(account.id,messageId).first<{body:string;mediaAssetId:string|null}>()
+          const target=await db.prepare('SELECT 1 AS found FROM eth_social_participants WHERE conversation_id=? AND account_id=? AND archived_at IS NULL').bind(targetConversationId,account.id).first<{found:number}>()
+          if(!source||!target||(!source.body&&!source.mediaAssetId))return json({error:'Message or destination unavailable.'},404)
+          const id=crypto.randomUUID()
+          await db.prepare('INSERT INTO eth_social_messages (id,conversation_id,sender_id,body,media_asset_id,forwarded_from_id,created_at) VALUES (?,?,?,?,?,?,?)').bind(id,targetConversationId,account.id,source.body,source.mediaAssetId,messageId,now).run()
+          await db.prepare('UPDATE eth_social_conversations SET updated_at=? WHERE id=?').bind(now,targetConversationId).run()
+          return json({ok:true,id})
+        }
         if (action === 'typing') {
           const conversationId = String(body.conversationId ?? '')
           await db.prepare('UPDATE eth_social_participants SET typing_until = ? WHERE conversation_id = ? AND account_id = ?').bind(now + 6000, conversationId, account.id).run()
@@ -369,6 +389,7 @@ export const Route = createFileRoute('/api/social')({
           const conversationId = String(body.conversationId ?? '')
           const text = typeof body.body === 'string' ? body.body.trim() : ''
           const mediaId = typeof body.mediaAssetId === 'string' ? body.mediaAssetId : null
+          const parentId = typeof body.parentId === 'string' ? body.parentId : null
           if (!/^[0-9a-f-]{36}$/i.test(conversationId) || (!text && !mediaId) || text.length > 2000)
             return json({ error: 'Write a message or attach an image. Messages are limited to 2,000 characters.' }, 400)
           if (mediaId && !(await ownedSocialMedia(account.id, mediaId, 'social_message'))) return json({ error: 'That image is not available.' }, 400)
@@ -380,8 +401,9 @@ export const Route = createFileRoute('/api/social')({
             WHERE sp.conversation_id = ? AND sp.account_id <> ? LIMIT 1
           `).bind(account.id, account.id, conversationId, account.id).first<{ found: number }>()
           if (!mine || blocked) return json({ error: 'Conversation not found.' }, 404)
+          if (parentId && !await db.prepare('SELECT id FROM eth_social_messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL').bind(parentId, conversationId).first<{id:string}>()) return json({ error: 'Reply target not found.' }, 404)
           const id = crypto.randomUUID()
-          await db.prepare('INSERT INTO eth_social_messages (id, conversation_id, sender_id, body, media_asset_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, conversationId, account.id, text, mediaId, now).run()
+          await db.prepare('INSERT INTO eth_social_messages (id, conversation_id, sender_id, body, media_asset_id, parent_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, conversationId, account.id, text, mediaId, parentId, now).run()
           await db.prepare('UPDATE eth_social_conversations SET updated_at = ? WHERE id = ?').bind(now, conversationId).run()
           return json({ ok: true, id, createdAt: now })
         }

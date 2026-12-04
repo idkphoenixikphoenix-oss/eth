@@ -28,7 +28,7 @@ export const Route = createFileRoute('/api/community/notifications')({
           const prefRow = await db.prepare('SELECT preferences FROM eth_user_preferences WHERE account_id = ?').bind(account.id).first<{ preferences: string }>()
           let notificationPrefs: Record<string, boolean> = {}
           try { notificationPrefs = JSON.parse(prefRow?.preferences ?? '{}').notifications ?? {} } catch { notificationPrefs = {} }
-          const [result, unread] = await Promise.all([
+          const result = await 
             db.prepare(`
               SELECT n.id, n.type, n.read_at AS readAt, n.created_at AS createdAt,
                      a.username AS actorUsername, a.display_name AS actorName,
@@ -42,10 +42,7 @@ export const Route = createFileRoute('/api/community/notifications')({
             `).bind(account.id).all<{
               id: string; type: string; readAt: string | null; createdAt: string;
               actorUsername: string | null; actorName: string | null; profileUsername: string | null;
-            }>(),
-            db.prepare('SELECT COUNT(*) AS total FROM eth_notifications WHERE recipient_id = ? AND read_at IS NULL')
-              .bind(account.id).first<{ total: number }>(),
-          ])
+            }>()
           const category: Record<string, string> = { new_follower: 'follows', profile_updated: 'product', new_project: 'product', new_comment: 'comments', mention: 'mentions', reaction: 'reactions', message: 'messages', community: 'community', story_reply: 'stories' }
           const notifications = (result.results ?? []).filter(item => notificationPrefs[category[item.type] ?? 'product'] !== false)
           const unreadCount = notifications.filter(item => !item.readAt).length

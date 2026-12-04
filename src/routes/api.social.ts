@@ -199,6 +199,7 @@ export const Route = createFileRoute('/api/social')({
                    ep.display_name AS senderDisplayName, ep.avatar_url AS senderAvatarUrl,
                    m.sender_id = ? AS mine, m.edited_at AS editedAt, m.parent_id AS parentId,
                    m.pinned_at AS pinnedAt, m.forwarded_from_id AS forwardedFromId,
+                   (SELECT COUNT(*) FROM eth_social_participants readers WHERE readers.conversation_id = m.conversation_id AND readers.account_id <> m.sender_id AND readers.last_read_at >= m.created_at) AS readByCount,
                    (SELECT mr.reaction FROM eth_social_message_reactions mr WHERE mr.message_id = m.id AND mr.account_id = ?) AS myReaction
             FROM eth_social_messages m LEFT JOIN media_assets ma ON ma.id = m.media_asset_id JOIN accounts a ON a.id = m.sender_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id

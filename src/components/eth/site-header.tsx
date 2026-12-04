@@ -39,7 +39,6 @@ function NotificationsLink({ mobile = false }: { mobile?: boolean }) {
       {unread > 0 && <span className="rounded-full bg-[#758DEB] px-1.5 py-0.5 font-mono text-[9px] leading-none text-white">{unread > 99 ? '99+' : unread}</span>}
     </Link>
     </>
-    </>
   )
 }
 

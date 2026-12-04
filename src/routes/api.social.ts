@@ -30,8 +30,9 @@ async function memberForAccount(accountId: string) {
 async function ownedSocialMedia(accountId: string, assetId: string | null, category = 'social') {
   if (!assetId) return true
   if (!/^[0-9a-f-]{36}$/i.test(assetId)) return false
+  const mediaFilter = category === 'social_message' ? "(content_type LIKE 'image/%' OR content_type LIKE 'audio/%')" : "content_type LIKE 'image/%'"
   const asset = await database().prepare(
-    "SELECT id FROM media_assets WHERE id = ? AND owner_account_id = ? AND category = ? AND content_type LIKE 'image/%' LIMIT 1"
+    'SELECT id FROM media_assets WHERE id = ? AND owner_account_id = ? AND category = ? AND ' + mediaFilter + ' LIMIT 1'
   ).bind(assetId, accountId, category).first<{ id: string }>()
   return !!asset
 }
@@ -185,13 +186,13 @@ export const Route = createFileRoute('/api/social')({
             WHERE sp.conversation_id = ? ORDER BY CASE WHEN sp.role = 'admin' THEN 0 ELSE 1 END, sp.joined_at
           `).bind(conversationId).all<Record<string, unknown>>()
           const messages = await db.prepare(`
-            SELECT m.id, m.body, m.media_asset_id AS mediaAssetId, m.created_at AS createdAt,
+            SELECT m.id, m.body, m.media_asset_id AS mediaAssetId, ma.content_type AS mediaContentType, m.created_at AS createdAt,
                    m.sender_id AS senderId, ep.username AS senderUsername,
                    ep.display_name AS senderDisplayName, ep.avatar_url AS senderAvatarUrl,
                    m.sender_id = ? AS mine, m.edited_at AS editedAt, m.parent_id AS parentId,
                    m.pinned_at AS pinnedAt, m.forwarded_from_id AS forwardedFromId,
                    (SELECT mr.reaction FROM eth_social_message_reactions mr WHERE mr.message_id = m.id AND mr.account_id = ?) AS myReaction
-            FROM eth_social_messages m JOIN accounts a ON a.id = m.sender_id
+            FROM eth_social_messages m LEFT JOIN media_assets ma ON ma.id = m.media_asset_id JOIN accounts a ON a.id = m.sender_id
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
             WHERE m.conversation_id = ? AND m.deleted_at IS NULL
             ORDER BY m.created_at DESC LIMIT 100

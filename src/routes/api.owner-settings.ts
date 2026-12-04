@@ -22,6 +22,19 @@ import {
   verifyOwner,
 } from "@/lib/server/discord-admin";
 
+type RawStatement = {
+  bind(...values: unknown[]): RawStatement
+  first<T>(): Promise<T | null>
+  all<T>(): Promise<{ results?: T[] }>
+  run(): Promise<unknown>
+}
+type RawDatabase = { prepare(query: string): RawStatement; batch(statements: RawStatement[]): Promise<unknown[]> }
+function rawDatabase() {
+  const value = (env as unknown as { DB?: RawDatabase }).DB
+  if (!value) throw new Error("Database is not configured.")
+  return value
+}
+
 const allowedKeys = new Set([
   "homepage",
   "entrance",
@@ -51,6 +64,10 @@ export const Route = createFileRoute("/api/owner-settings")({
         const url = new URL(request.url);
         const action = url.searchParams.get("action") ?? "settings";
         try {
+          if (action === "arcade-tournaments") {
+            const rows = await rawDatabase().prepare("SELECT t.id,t.title,t.description,t.game,t.entry_fee AS entryFee,t.prize_pool AS prizePool,t.starts_at AS startsAt,t.ends_at AS endsAt,t.status,t.created_at AS createdAt,(SELECT COUNT(*) FROM eth_arcade_tournament_entries e WHERE e.tournament_id=t.id) AS participants FROM eth_arcade_tournaments t ORDER BY t.starts_at DESC LIMIT 50").all<Record<string, unknown>>();
+            return json({ tournaments: rows.results ?? [] });
+          }
           if (action === "settings") {
             const rows = await db.select().from(platformSettings);
             return json({
@@ -368,7 +385,63 @@ export const Route = createFileRoute("/api/owner-settings")({
             status?: string;
             username?: string;
             amount?: number | string;
+            title?: string;
+            description?: string;
+            game?: string;
+            entryFee?: number | string;
+            prizePool?: number | string;
+            startsAt?: number | string;
+            endsAt?: number | string;
+            tournamentId?: string;
           };
+          if (body.action === "arcade-tournament-create") {
+            const title = String(body.title ?? "").trim().slice(0, 60);
+            const description = String(body.description ?? "").trim().slice(0, 300);
+            const game = String(body.game ?? "");
+            const entryFee = Number(body.entryFee ?? 0);
+            const prizePool = Number(body.prizePool ?? 0);
+            const startsAt = Number(body.startsAt);
+            const endsAt = Number(body.endsAt);
+            const now = Date.now();
+            if (title.length < 3 || !["mines","coinflip","dice","slots","crash"].includes(game) ||
+                !Number.isSafeInteger(entryFee) || entryFee < 0 || entryFee > 10000 ||
+                !Number.isSafeInteger(prizePool) || prizePool < 0 || prizePool > 1000000 ||
+                !Number.isFinite(startsAt) || !Number.isFinite(endsAt) || startsAt < now - 60000 ||
+                endsAt <= startsAt || endsAt - startsAt > 30 * 86400000) {
+              return json({ error: "Enter a valid title, game, prize pool, entry fee, and tournament window (up to 30 days)." }, 400);
+            }
+            const id = crypto.randomUUID();
+            const status = startsAt > now ? "scheduled" : "active";
+            const raw = rawDatabase();
+            await raw.batch([
+              raw.prepare("INSERT INTO eth_arcade_tournaments (id,title,description,game,entry_fee,prize_pool,starts_at,ends_at,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,title,description,game,entryFee,prizePool,startsAt,endsAt,status,actor,now),
+              raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),actor,"arcade.tournament.create",JSON.stringify({tournamentId:id,title,game,entryFee,prizePool,startsAt,endsAt}),now),
+            ]);
+            return json({ ok: true, tournament: { id,title,description,game,entryFee,prizePool,startsAt,endsAt,status,participants:0 } });
+          }
+          if (body.action === "arcade-tournament-close") {
+            const id = String(body.tournamentId ?? "");
+            if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Choose a valid tournament." }, 400);
+            const raw = rawDatabase();
+            const tournament = await raw.prepare("SELECT id,title,prize_pool AS prizePool,status FROM eth_arcade_tournaments WHERE id=?").bind(id).first<{id:string;title:string;prizePool:number;status:string}>();
+            if (!tournament) return json({ error: "Tournament not found." }, 404);
+            if (["completed","cancelled"].includes(tournament.status)) return json({ error: "This tournament has already ended." }, 409);
+            const entries = await raw.prepare("SELECT account_id AS accountId,score FROM eth_arcade_tournament_entries WHERE tournament_id=? ORDER BY score DESC,joined_at ASC LIMIT 3").bind(id).all<{accountId:string;score:number}>();
+            const winners = entries.results ?? [];
+            const shares = winners.length === 1 ? [1] : winners.length === 2 ? [0.7,0.3] : [0.6,0.3,0.1];
+            const now = Date.now();
+            const statements: RawStatement[] = [
+              raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled')").bind(now,id),
+              raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),actor,"arcade.tournament.close",JSON.stringify({tournamentId:id,winners:winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])}))}),now),
+            ];
+            const payouts = winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])})).filter(item=>item.prize>0);
+            for (const payout of payouts) {
+              statements.push(raw.prepare("UPDATE eth_arcade_wallets SET balance=balance+?,updated_at=? WHERE account_id=?").bind(payout.prize,now,payout.accountId));
+              statements.push(raw.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'tournament_prize',?,?)").bind(crypto.randomUUID(),payout.accountId,payout.prize,"Tournament prize · "+tournament.title,now));
+            }
+            await raw.batch(statements);
+            return json({ ok: true, winners: payouts });
+          }
           if (body.action === "arcade-grant") {
             const username = String(body.username ?? "").trim().replace(/^@/, "").toLowerCase();
             const amount = Number(body.amount);

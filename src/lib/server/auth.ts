@@ -777,3 +777,51 @@ export async function me(request: Request) {
     },
   });
 }
+
+export async function changePassword(request: Request) {
+  if (!originIsValid(request)) return json({ error: "Origin rejected." }, 403);
+  const account = await currentAccount(request);
+  if (!account) return json({ error: "Sign in to change your password." }, 401);
+  if (!(await allowRateLimitedAction("password-change", account.id, 5, 15 * 60 * 1000))) {
+    return json({ error: "Too many password change attempts. Try again later." }, 429);
+  }
+
+  let body: Record<string, unknown>;
+  try { body = await request.json() as Record<string, unknown>; }
+  catch { return json({ error: "Invalid request." }, 400); }
+
+  const currentPassword = body.currentPassword;
+  const newPassword = body.newPassword;
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+    return json({ error: "Enter your current password and a new password." }, 400);
+  }
+  if (newPassword.length < 12 || newPassword.length > 256) {
+    return json({ error: "Your new password must be at least 12 characters." }, 400);
+  }
+  if (newPassword === currentPassword) {
+    return json({ error: "Choose a password different from your current one." }, 400);
+  }
+
+  const stored = await db.prepare("SELECT password_hash FROM accounts WHERE id = ? AND account_status = 'active' LIMIT 1")
+    .bind(account.id).first<{ password_hash: string }>();
+  if (!stored || !(await verifyPassword(currentPassword, stored.password_hash))) {
+    return json({ error: "Your current password is incorrect." }, 401);
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  try {
+    await db.batch([
+      db.prepare("UPDATE accounts SET password_hash = ?, force_password_change = 0 WHERE id = ?")
+        .bind(passwordHash, account.id),
+      db.prepare("UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE account_id = ? AND id <> ? AND revoked_at IS NULL")
+        .bind(account.id, account.session_id),
+      db.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)")
+        .bind(crypto.randomUUID(), account.email, "account.password.change", JSON.stringify({ accountId: account.id, otherSessionsRevoked: true }), Date.now(), account.id),
+    ]);
+    return json({ ok: true, message: "Password updated. Other active sessions were signed out." });
+  } catch (error) {
+    console.error("Password change failed:", error);
+    return json({ error: "Could not update your password. Try again." }, 500);
+  }
+}

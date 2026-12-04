@@ -33,8 +33,10 @@ function AnnouncementsPage() {
 
   useEffect(() => {
     let active = true
-    load().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load announcements.') }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    const timer = window.setTimeout(() => {
+      load().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load announcements.') }).finally(() => { if (active) setLoading(false) })
+    }, 0)
+    return () => { active = false; window.clearTimeout(timer) }
   }, [load])
 
   const save = async (event: React.FormEvent) => {

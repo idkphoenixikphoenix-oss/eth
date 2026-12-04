@@ -242,10 +242,21 @@ export const Route = createFileRoute('/api/social')({
             WHERE lower(ep.username) IN (${usernames.map(() => '?').join(',')})
               AND a.account_status = 'active' AND ep.account_state = 'active'
               AND ep.visibility IN ('public','unlisted')
-          `).bind(...usernames).all<{ id: string; username: string }>()
+          `).bind(...usernames).all<{ id: string; profileId: string; username: string }>()
           const found = members.results ?? []
           if (found.length !== usernames.length) return json({ error: 'One or more usernames could not be found or cannot receive messages.' }, 404)
           for (const member of found) if (member.id === account.id || await isBlocked(account.id, member.id)) return json({ error: 'One of those members is unavailable.' }, 403)
+          const senderProfile = await db.prepare('SELECT ep.id AS profileId FROM profiles p JOIN eth_profiles ep ON ep.id = p.id WHERE p.account_id = ? LIMIT 1').bind(account.id).first<{profileId:string}>()
+          for (const member of found) {
+            const pref = await db.prepare('SELECT preferences FROM eth_user_preferences WHERE account_id = ?').bind(member.id).first<{preferences:string}>()
+            let policy = 'everyone'
+            try { policy = JSON.parse(pref?.preferences ?? '{}').privacy?.allowMessagesFrom ?? 'everyone' } catch { policy = 'everyone' }
+            if (policy === 'nobody') return json({error:'One of those members is not accepting message requests.'},403)
+            if (policy === 'following') {
+              const follows = senderProfile ? await db.prepare('SELECT 1 AS found FROM eth_profile_follows WHERE follower_id=? AND profile_id=? LIMIT 1').bind(member.id,senderProfile.profileId).first<{found:number}>() : null
+              if (!follows) return json({error:'One of those members only accepts messages from people they follow.'},403)
+            }
+          }
           for (let i = 0; i < found.length; i++) for (let j = i + 1; j < found.length; j++) if (await isBlocked(found[i].id, found[j].id)) return json({ error: 'Those members cannot be placed in the same group.' }, 403)
           const id = crypto.randomUUID()
           await db.prepare('INSERT INTO eth_social_conversations (id, created_by, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(id, account.id, title, now, now).run()

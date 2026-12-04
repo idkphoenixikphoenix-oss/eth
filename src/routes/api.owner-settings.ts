@@ -429,19 +429,21 @@ export const Route = createFileRoute("/api/owner-settings")({
             const entries = await raw.prepare("SELECT account_id AS accountId,score FROM eth_arcade_tournament_entries WHERE tournament_id=? ORDER BY score DESC,joined_at ASC LIMIT 3").bind(id).all<{accountId:string;score:number}>();
             const winners = entries.results ?? [];
             const shares = winners.length === 1 ? [1] : winners.length === 2 ? [0.7,0.3] : [0.6,0.3,0.1];
-            const now = Date.now();
-            // Claim completion exactly once before calculating and issuing prizes.
-            const claimed = await raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled') RETURNING id").bind(now,id).first<{id:string}>();
-            if (!claimed) return json({ error: "This tournament has already been closed." }, 409);
-            const statements: RawStatement[] = [
-              raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(),actor,"arcade.tournament.close",JSON.stringify({tournamentId:id,winners:winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])}))}),now),
-            ];
+            // Unique completion marker lets every payout statement prove this request won the close race.
+            const now = Date.now() + crypto.getRandomValues(new Uint16Array(1))[0] % 1000;
             const payouts = winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])})).filter(item=>item.prize>0);
+            const marker = "completed_at=?";
+            const statements: RawStatement[] = [
+              raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled')").bind(now,id),
+              raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM eth_arcade_tournaments WHERE id=? AND status='completed' AND completed_at=?)").bind(crypto.randomUUID(),actor,"arcade.tournament.close",JSON.stringify({tournamentId:id,winners:payouts}),now,id,now),
+            ];
             for (const payout of payouts) {
-              statements.push(raw.prepare("UPDATE eth_arcade_wallets SET balance=balance+?,updated_at=? WHERE account_id=?").bind(payout.prize,now,payout.accountId));
-              statements.push(raw.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'tournament_prize',?,?)").bind(crypto.randomUUID(),payout.accountId,payout.prize,"Tournament prize · "+tournament.title,now));
+              statements.push(raw.prepare("UPDATE eth_arcade_wallets SET balance=balance+?,updated_at=? WHERE account_id=? AND EXISTS (SELECT 1 FROM eth_arcade_tournaments WHERE id=? AND status='completed' AND completed_at=?)").bind(payout.prize,now,payout.accountId,id,now));
+              statements.push(raw.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) SELECT ?,?,?, 'tournament_prize',?,? WHERE EXISTS (SELECT 1 FROM eth_arcade_tournaments WHERE id=? AND status='completed' AND completed_at=?)").bind(crypto.randomUUID(),payout.accountId,payout.prize,"Tournament prize · "+tournament.title,now,id,now));
             }
             await raw.batch(statements);
+            const closed = await raw.prepare("SELECT 1 AS ok FROM eth_arcade_tournaments WHERE id=? AND status='completed' AND completed_at=?").bind(id,now).first<{ok:number}>();
+            if (!closed) return json({ error: "This tournament was already closed by another request." }, 409);
             return json({ ok: true, winners: payouts });
           }
           if (body.action === "arcade-grant") {

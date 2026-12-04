@@ -159,3 +159,8 @@ CREATE TABLE IF NOT EXISTS eth_community_join_requests (
   PRIMARY KEY (community_id, account_id)
 );
 CREATE INDEX IF NOT EXISTS eth_community_join_requests_status_idx ON eth_community_join_requests(community_id, status, created_at);
+
+ALTER TABLE eth_social_messages ADD COLUMN pinned_at INTEGER;
+ALTER TABLE eth_social_messages ADD COLUMN parent_id TEXT;
+ALTER TABLE eth_social_messages ADD COLUMN forwarded_from_id TEXT;
+CREATE INDEX IF NOT EXISTS eth_social_messages_pinned_idx ON eth_social_messages(conversation_id, pinned_at);

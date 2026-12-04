@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Check, Gift, Save, ShieldCheck, UserRoundPlus } from 'lucide-react'
 
 export const Route = createFileRoute('/owner/arcade')({ component: ArcadeSettings })
 type Grant = { id:string; username:string; displayName:string; amount:number; grantedBy:string; createdAt:string | Date }
+type Tournament = { id:string; title:string; description:string; game:string; entryFee:number; prizePool:number; startsAt:number; endsAt:number; status:string; participants:number }
 type Config = { enabled: boolean; tabLabel: string; pageTitle: string; subtitle: string; games: Record<string, boolean>; gameTitles: Record<string, string>; badges: { id: string; name: string; icon: string }[] }
 const defaults: Config = { enabled: true, tabLabel: 'Arcade', pageTitle: 'ETH Arcade', subtitle: 'A little risk. Absolutely nothing at stake.', games: { mines: true, coinflip: true, dice: true, slots: true, crash: true, market: true }, gameTitles: {}, badges: [{ id: 'arcade-member', name: 'Arcade Member', icon: '🎮' }, { id: 'high-roller', name: 'High Roller', icon: '💎' }, { id: 'market-maker', name: 'Market Maker', icon: '📈' }] }
 const games = [{ id: 'mines', name: 'Mines' }, { id: 'coinflip', name: 'Coinflip' }, { id: 'dice', name: 'Dice' }, { id: 'slots', name: 'Slots' }, { id: 'crash', name: 'Crash' }, { id: 'market', name: 'Paper Market' }]
@@ -17,11 +18,25 @@ function ArcadeSettings() {
   const [grantBusy, setGrantBusy] = useState(false)
   const [grantMessage, setGrantMessage] = useState('')
   const [grants, setGrants] = useState<Grant[]>([])
+  const [tournaments, setTournaments] = useState<Tournament[]>([])
+  const [tournamentTitle, setTournamentTitle] = useState('')
+  const [tournamentDescription, setTournamentDescription] = useState('')
+  const [tournamentGame, setTournamentGame] = useState('mines')
+  const [tournamentEntryFee, setTournamentEntryFee] = useState('0')
+  const [tournamentPrizePool, setTournamentPrizePool] = useState('1000')
+  const [tournamentStarts, setTournamentStarts] = useState('')
+  const [tournamentEnds, setTournamentEnds] = useState('')
+  const [tournamentBusy, setTournamentBusy] = useState(false)
+  const [tournamentMessage, setTournamentMessage] = useState('')
   useEffect(() => {
     fetch('/api/owner-settings?action=settings', { cache: 'no-store' }).then(async r => { if (!r.ok) throw new Error('Could not load settings.'); return await r.json() as { settings?: { arcade?: Partial<Config> } } }).then(data => setConfig({ ...defaults, ...data.settings?.arcade, games: { ...defaults.games, ...data.settings?.arcade?.games }, gameTitles: { ...data.settings?.arcade?.gameTitles }, badges: Array.isArray(data.settings?.arcade?.badges) ? data.settings.arcade.badges : defaults.badges })).catch(e => setMessage(e instanceof Error ? e.message : 'Could not load settings.')).finally(() => setLoading(false))
   }, [])
   useEffect(() => { fetch('/api/owner-settings?action=arcade-grants',{cache:'no-store'}).then(async r=>{if(!r.ok)throw new Error('Could not load grant history.');return await r.json() as {grants?:Grant[]}}).then(d=>setGrants(d.grants??[])).catch(()=>undefined) }, [])
   const update = (patch: Partial<Config>) => setConfig(current => ({ ...current, ...patch }))
+  const loadTournaments = async () => { const r=await fetch('/api/owner-settings?action=arcade-tournaments',{cache:'no-store'}); const d=await r.json() as {tournaments?:Tournament[];error?:string}; if(!r.ok)throw new Error(d.error||'Could not load tournaments.'); setTournaments(d.tournaments??[]) }
+  useEffect(() => { void loadTournaments().catch(() => undefined) }, [])
+  const createTournament = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const startsAt=Date.parse(tournamentStarts),endsAt=Date.parse(tournamentEnds),entryFee=Number(tournamentEntryFee),prizePool=Number(tournamentPrizePool); if(!Number.isSafeInteger(entryFee)||!Number.isSafeInteger(prizePool)||!Number.isFinite(startsAt)||!Number.isFinite(endsAt)){setTournamentMessage('Enter valid tournament values and dates.');return} setTournamentBusy(true);setTournamentMessage('');try{const r=await fetch('/api/owner-settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'arcade-tournament-create',title:tournamentTitle,description:tournamentDescription,game:tournamentGame,entryFee,prizePool,startsAt,endsAt})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error||'Could not create tournament.');setTournamentTitle('');setTournamentDescription('');setTournamentMessage('Tournament created.');await loadTournaments()}catch(e){setTournamentMessage(e instanceof Error?e.message:'Could not create tournament.')}finally{setTournamentBusy(false)} }
+  const closeTournament = async (id:string) => { if(!window.confirm('Close this tournament and distribute its prize pool to the top players?'))return;setTournamentBusy(true);setTournamentMessage('');try{const r=await fetch('/api/owner-settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'arcade-tournament-close',tournamentId:id})});const d=await r.json() as {error?:string};if(!r.ok)throw new Error(d.error||'Could not close tournament.');setTournamentMessage('Tournament closed and prizes distributed.');await loadTournaments()}catch(e){setTournamentMessage(e instanceof Error?e.message:'Could not close tournament.')}finally{setTournamentBusy(false)} }
   const save = async () => {
     setSaving(true); setMessage('')
     try {
@@ -62,6 +77,23 @@ function ArcadeSettings() {
       </form>
       {grantMessage && <p role="status" className="text-xs text-text-2">{grantMessage}</p>}
       <div className="border-t border-violet-300/10 pt-4"><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-semibold">Credit grant history</h3><span className="text-[10px] text-text-3">Latest 100 grants</span></div>{grants.length?<div className="max-h-72 divide-y divide-border overflow-y-auto">{grants.map(grant=><div key={grant.id} className="flex flex-wrap items-center gap-2 py-2 text-xs"><span className="min-w-0 flex-1 truncate">@{grant.username} <span className="text-text-3">· {grant.displayName}</span></span><span className="font-mono text-violet-200">+{Number(grant.amount).toLocaleString()}</span><span className="text-[10px] text-text-3">{new Date(grant.createdAt).toLocaleString()}</span></div>)}</div>:<p className="text-[11px] text-text-3">No credits have been granted yet.</p>}</div>
+    </section>
+    <section className="space-y-4 rounded-xl border border-violet-300/20 bg-violet-300/[.035] p-5">
+      <div><h2 className="text-sm font-semibold">Tournament manager</h2><p className="mt-1 text-xs text-text-3">Schedule demo-credit competitions and distribute prizes to the top three scores.</p></div>
+      <form onSubmit={createTournament} className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs text-text-3">Title<input className={field} value={tournamentTitle} onChange={e=>setTournamentTitle(e.target.value)} minLength={3} maxLength={60} required/></label>
+        <label className="text-xs text-text-3">Game<select className={field} value={tournamentGame} onChange={e=>setTournamentGame(e.target.value)}>{games.filter(g=>g.id!=='market').map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label className="text-xs text-text-3">Entry fee<input className={field} type="number" min="0" max="10000" value={tournamentEntryFee} onChange={e=>setTournamentEntryFee(e.target.value)} required/></label>
+        <label className="text-xs text-text-3">Prize pool<input className={field} type="number" min="0" max="1000000" value={tournamentPrizePool} onChange={e=>setTournamentPrizePool(e.target.value)} required/></label>
+        <label className="text-xs text-text-3">Starts<input className={field} type="datetime-local" value={tournamentStarts} onChange={e=>setTournamentStarts(e.target.value)} required/></label>
+        <label className="text-xs text-text-3">Ends<input className={field} type="datetime-local" value={tournamentEnds} onChange={e=>setTournamentEnds(e.target.value)} required/></label>
+        <label className="text-xs text-text-3 sm:col-span-2">Description<input className={field} value={tournamentDescription} onChange={e=>setTournamentDescription(e.target.value)} maxLength={300}/></label>
+        <button type="submit" disabled={tournamentBusy} className="rounded-lg bg-violet-300 px-4 py-2.5 text-xs font-semibold text-black disabled:opacity-50 sm:col-span-2">{tournamentBusy?'Working…':'Create tournament'}</button>
+      </form>
+      {tournamentMessage&&<p role="status" className="text-xs text-text-2">{tournamentMessage}</p>}
+      <div className="space-y-2 border-t border-white/[.06] pt-4"><div className="flex items-center justify-between"><h3 className="text-xs font-semibold">Tournament history</h3><button type="button" onClick={()=>void loadTournaments()} className="text-[10px] text-violet-200">Refresh</button></div>
+        {tournaments.length?tournaments.map(t=><div key={t.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3 text-xs"><div className="min-w-0 flex-1"><p className="font-medium">{t.title}</p><p className="mt-1 text-text-3">{t.game} · {t.participants} players · {Number(t.prizePool).toLocaleString()} prize pool · {new Date(t.startsAt).toLocaleString()}</p></div><span className="rounded-full bg-white/[.06] px-2 py-1 text-[10px] capitalize text-text-2">{t.status}</span>{!['completed','cancelled'].includes(t.status)&&<button type="button" disabled={tournamentBusy} onClick={()=>void closeTournament(t.id)} className="rounded-md border border-border px-3 py-2 text-[10px] disabled:opacity-50">Close & pay</button>}</div>):<p className="text-[11px] text-text-3">No tournaments created yet.</p>}
+      </div>
     </section>
     <section className="space-y-4 rounded-xl border border-border bg-eth-bg-2 p-5">
       <h2 className="text-sm font-semibold">Public tab & page</h2>

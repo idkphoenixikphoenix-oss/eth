@@ -165,7 +165,8 @@ export const Route = createFileRoute('/api/arcade-wallet')({
           const state=parseState(round.state),revealed=Array.isArray(state.revealed)?state.revealed as number[]:[]
           if (!revealed.length) return json({error:'Reveal at least one safe tile before cashing out.'},400)
           const payout=Math.floor(round.stake*multiplierFor(revealed.length,Number(state.mineCount ?? 3)))
-          await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active'").bind(payout,now,roundId,account.id).run()
+          const settled = await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active' RETURNING id").bind(payout,now,roundId,account.id).first<{id:string}>()
+          if (!settled) return json({error:'This Mines round has already been settled.'},409)
           await credit(account.id,payout)
           await log(account.id,payout,'game_payout','Mines cash out')
           await db.prepare("UPDATE eth_arcade_tournament_entries SET score=score+? WHERE account_id=? AND tournament_id IN (SELECT id FROM eth_arcade_tournaments WHERE game='mines' AND status IN ('scheduled','active') AND starts_at<=? AND ends_at>?)").bind(Math.max(0,payout-round.stake),account.id,now,now).run()
@@ -192,7 +193,8 @@ export const Route = createFileRoute('/api/arcade-wallet')({
             return json({error:'The round crashed before you cashed out.',crashed:true,balance:await getBalance(account.id)},409)
           }
           const payout=Math.floor(round.stake*current)
-          await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active'").bind(payout,now,roundId,account.id).run()
+          const settled = await db.prepare("UPDATE eth_arcade_rounds SET status='won',payout=?,updated_at=? WHERE id=? AND account_id=? AND status='active' RETURNING id").bind(payout,now,roundId,account.id).first<{id:string}>()
+          if (!settled) return json({error:'This Crash round has already been settled.'},409)
           await credit(account.id,payout)
           await log(account.id,payout,'game_payout','Crash cash out at '+current.toFixed(2)+'x')
           await db.prepare("UPDATE eth_arcade_tournament_entries SET score=score+? WHERE account_id=? AND tournament_id IN (SELECT id FROM eth_arcade_tournaments WHERE game='crash' AND status IN ('scheduled','active') AND starts_at<=? AND ends_at>?)").bind(Math.max(0,payout-round.stake),account.id,now,now).run()

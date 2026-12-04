@@ -56,6 +56,13 @@ export const Route = createFileRoute('/api/platform')({
             ? "SELECT p.id,p.body,p.media_asset_id AS mediaAssetId,p.created_at AS createdAt,a.username,ep.display_name AS displayName,ep.avatar_url AS avatarUrl,ep.accent,(SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id=p.id) AS reactions,(SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id=p.id) AS comments,(SELECT COUNT(*) FROM eth_social_reposts rr WHERE rr.post_id=p.id) AS reposts,EXISTS(SELECT 1 FROM eth_social_reposts mine WHERE mine.post_id=p.id AND mine.account_id=?) AS reposted,EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id=p.id AND r.account_id=?) AS liked,1 AS bookmarked FROM eth_social_posts p JOIN eth_social_bookmarks b ON b.post_id=p.id AND b.account_id=? JOIN accounts a ON a.id=p.account_id JOIN profiles pr ON pr.account_id=a.id JOIN eth_profiles ep ON ep.id=pr.id LEFT JOIN eth_profile_follows f ON f.follower_id=? AND f.profile_id=ep.id WHERE a.account_status='active' AND ep.account_state='active' AND (a.id=? OR ep.visibility='public' OR (ep.visibility='unlisted' AND f.profile_id IS NOT NULL)) AND NOT EXISTS(SELECT 1 FROM eth_social_blocks x WHERE (x.blocker_id=? AND x.blocked_id=a.id) OR (x.blocker_id=a.id AND x.blocked_id=?)) ORDER BY b.created_at DESC LIMIT 60"
             : "SELECT p.id,p.body,p.media_asset_id AS mediaAssetId,p.created_at AS createdAt,a.username,ep.display_name AS displayName,ep.avatar_url AS avatarUrl,ep.accent,(SELECT COUNT(*) FROM eth_social_post_reactions r WHERE r.post_id=p.id) AS reactions,(SELECT COUNT(*) FROM eth_social_comments c WHERE c.post_id=p.id) AS comments,(SELECT COUNT(*) FROM eth_social_reposts rr WHERE rr.post_id=p.id) AS reposts,EXISTS(SELECT 1 FROM eth_social_reposts mine WHERE mine.post_id=p.id AND mine.account_id=?) AS reposted,EXISTS(SELECT 1 FROM eth_social_post_reactions r WHERE r.post_id=p.id AND r.account_id=?) AS liked,EXISTS(SELECT 1 FROM eth_social_bookmarks b WHERE b.post_id=p.id AND b.account_id=?) AS bookmarked FROM eth_social_posts p JOIN accounts a ON a.id=p.account_id JOIN profiles pr ON pr.account_id=a.id JOIN eth_profiles ep ON ep.id=pr.id LEFT JOIN eth_profile_follows f ON f.follower_id=? AND f.profile_id=ep.id WHERE a.account_status='active' AND ep.account_state='active' AND (a.id=? OR f.profile_id IS NOT NULL) AND (a.id=? OR ep.visibility='public' OR (ep.visibility='unlisted' AND f.profile_id IS NOT NULL)) AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b WHERE (b.blocker_id=? AND b.blocked_id=a.id) OR (b.blocker_id=a.id AND b.blocked_id=?)) ORDER BY p.created_at DESC LIMIT 60"
           const rows = await db.prepare(query).bind(...(saved ? [account.id,account.id,account.id,account.id,account.id,account.id,account.id] : [account.id,account.id,account.id,account.id,account.id,account.id,account.id,account.id])).all<Record<string,unknown>>()
+          if (saved) {
+            const [collections,collectionPosts] = await Promise.all([
+              db.prepare('SELECT id,name,created_at AS createdAt FROM eth_social_collections WHERE account_id=? ORDER BY created_at DESC').bind(account.id).all<Record<string,unknown>>(),
+              db.prepare('SELECT collection_id AS collectionId,post_id AS postId FROM eth_social_collection_posts WHERE account_id=?').bind(account.id).all<Record<string,unknown>>(),
+            ])
+            return json({posts:rows.results ?? [],mode:view,collections:collections.results ?? [],collectionPosts:collectionPosts.results ?? []})
+          }
           return json({ posts: rows.results ?? [], mode: view })
         }
         if (view === 'communities') {
@@ -141,6 +148,28 @@ export const Route = createFileRoute('/api/platform')({
           if (action==='remove_bookmark') await db.prepare('DELETE FROM eth_social_bookmarks WHERE account_id=? AND post_id=?').bind(account.id,postId).run()
           if (action==='repost_post') await db.prepare('INSERT INTO eth_social_reposts (account_id,post_id,comment,created_at) VALUES (?,?,?,?) ON CONFLICT(account_id,post_id) DO UPDATE SET comment=excluded.comment,created_at=excluded.created_at').bind(account.id,postId,typeof body.comment==='string'?body.comment.trim().slice(0,280):'',now).run()
           if (action==='remove_repost') await db.prepare('DELETE FROM eth_social_reposts WHERE account_id=? AND post_id=?').bind(account.id,postId).run()
+          return json({ok:true})
+        }
+        if (action==='create_collection') {
+          const name=typeof body.name==='string'?body.name.trim().slice(0,32):''
+          if(name.length<2)return json({error:'Collection names need at least 2 characters.'},400)
+          const id=crypto.randomUUID()
+          try{await db.prepare('INSERT INTO eth_social_collections (id,account_id,name,created_at) VALUES (?,?,?,?)').bind(id,account.id,name,now).run()}catch{return json({error:'You already have a collection with that name.'},409)}
+          return json({ok:true,id,name})
+        }
+        if (action==='delete_collection') {
+          await db.prepare('DELETE FROM eth_social_collections WHERE id=? AND account_id=?').bind(String(body.collectionId ?? ''),account.id).run()
+          return json({ok:true})
+        }
+        if (action==='add_to_collection' || action==='remove_from_collection') {
+          const collectionId=String(body.collectionId ?? ''),postId=String(body.postId ?? '')
+          const collection=await db.prepare('SELECT id FROM eth_social_collections WHERE id=? AND account_id=?').bind(collectionId,account.id).first<{id:string}>()
+          if(!collection||!(await visiblePost(postId,account.id)))return json({error:'Collection or post not found.'},404)
+          if(action==='add_to_collection'){
+            const saved=await db.prepare('SELECT 1 AS found FROM eth_social_bookmarks WHERE account_id=? AND post_id=?').bind(account.id,postId).first<{found:number}>()
+            if(!saved)return json({error:'Save this post before adding it to a collection.'},400)
+            await db.prepare('INSERT OR IGNORE INTO eth_social_collection_posts (collection_id,post_id,account_id,created_at) VALUES (?,?,?,?)').bind(collectionId,postId,account.id,now).run()
+          }else await db.prepare('DELETE FROM eth_social_collection_posts WHERE collection_id=? AND post_id=? AND account_id=?').bind(collectionId,postId,account.id).run()
           return json({ok:true})
         }
         if (action==='create_highlight') {

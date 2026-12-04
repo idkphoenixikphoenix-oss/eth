@@ -268,13 +268,14 @@ export const Route = createFileRoute("/api/member/media")({
             );
           }
           const mime = file.type.toLowerCase();
-          const format = isMusic
+          const isMessageAudio = category === 'social_message' && mime.startsWith('audio/')
+          const format = isMusic || isMessageAudio
             ? allowedAudioTypes.get(mime)
             : allowedTypes.get(mime);
           if (!format)
             return json(
               {
-                error: isMusic
+                error: isMusic || isMessageAudio
                   ? "Use MP3, M4A, AAC, WAV, OGG, FLAC, or WebM audio."
                   : "Use a PNG, JPG, WebP, GIF, or AVIF image.",
               },

@@ -172,6 +172,7 @@ async function hydrate(
   return rows.map((row) => {
     const customization = row.customization && typeof row.customization === 'object' ? row.customization as Record<string, unknown> : {}
     const fakeStats = customization.fakeStats && typeof customization.fakeStats === 'object' ? customization.fakeStats as Record<string, unknown> : {}
+    const galleryImages = Array.isArray(customization.galleryImages) ? customization.galleryImages.slice(0, 12).map(value => typeof value === 'string' ? safeAssetUrl(value) : undefined).filter((value): value is string => Boolean(value)) : []
     const discord = discordRows.find((item) => item.profileId === row.id);
     const presenceTime =
       discord?.presenceUpdatedAt instanceof Date

@@ -81,7 +81,7 @@ export const Route = createFileRoute('/api/social')({
           const [stories, posts, inbox, following] = await Promise.all([
             db.prepare(`
               SELECT s.id, s.caption, s.media_asset_id AS mediaAssetId, s.created_at AS createdAt,
-                     s.expires_at AS expiresAt, a.id AS accountId, ep.username,
+                     s.expires_at AS expiresAt, s.audience, a.id AS accountId, ep.username,
                      ep.display_name AS displayName, ep.avatar_url AS avatarUrl, ep.accent,
                      (SELECT COUNT(*) FROM eth_social_story_views v WHERE v.story_id = s.id) AS views,
                      EXISTS(SELECT 1 FROM eth_social_story_views v WHERE v.story_id = s.id AND v.viewer_id = ?) AS viewed
@@ -91,9 +91,10 @@ export const Route = createFileRoute('/api/social')({
               JOIN eth_profiles ep ON ep.id = p.id
               WHERE s.expires_at > ? AND ep.account_state = 'active'
                 AND ep.visibility IN ('public','unlisted')
+                AND (s.audience = 'public' OR s.account_id = ? OR EXISTS(SELECT 1 FROM eth_social_close_friends cf WHERE cf.account_id = s.account_id AND cf.friend_id = ?))
                 AND NOT EXISTS(SELECT 1 FROM eth_social_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = ?))
               ORDER BY s.created_at DESC LIMIT 100
-            `).bind(account.id, now, account.id, account.id).all<Record<string, unknown>>(),
+            `).bind(account.id, now, account.id, account.id, account.id, account.id).all<Record<string, unknown>>(),
             db.prepare(`
               SELECT p.id, p.body, p.media_asset_id AS mediaAssetId, p.created_at AS createdAt,
                      a.id AS accountId, ep.username, ep.display_name AS displayName,
@@ -233,7 +234,7 @@ export const Route = createFileRoute('/api/social')({
           const usernames = [...new Set(rawMembers.map(value => String(value).trim().replace(/^@/, '').toLowerCase()).filter(value => /^[a-z0-9_]{2,20}$/.test(value)))].slice(0, 19)
           if (title.length < 2 || usernames.length < 2) return json({ error: 'Add a group name and at least two other members.' }, 400)
           const members = await db.prepare(`
-            SELECT a.id, ep.username FROM accounts a
+            SELECT a.id, ep.id AS profileId, ep.username FROM accounts a
             JOIN profiles p ON p.account_id = a.id JOIN eth_profiles ep ON ep.id = p.id
             WHERE lower(ep.username) IN (${usernames.map(() => '?').join(',')})
               AND a.account_status = 'active' AND ep.account_state = 'active'
@@ -263,6 +264,14 @@ export const Route = createFileRoute('/api/social')({
           if (!target) return json({ error: 'That member could not be found.' }, 404)
           if (target.id === account.id) return json({ error: 'You cannot message yourself.' }, 400)
           if (await isBlocked(account.id, target.id)) return json({ error: 'This member is unavailable.' }, 403)
+          const preferences = await db.prepare('SELECT preferences FROM eth_user_preferences WHERE account_id = ?').bind(target.id).first<{ preferences: string }>()
+          let messagePolicy = 'everyone'
+          try { messagePolicy = JSON.parse(preferences?.preferences ?? '{}').privacy?.allowMessagesFrom ?? 'everyone' } catch { messagePolicy = 'everyone' }
+          if (messagePolicy === 'nobody') return json({ error: 'This member is not accepting message requests.' }, 403)
+          if (messagePolicy === 'following') {
+            const follows = await db.prepare('SELECT 1 AS found FROM eth_profile_follows WHERE follower_id = ? AND profile_id = ? LIMIT 1').bind(account.id, target.profileId).first<{ found: number }>()
+            if (!follows) return json({ error: 'This member only accepts messages from people they follow.' }, 403)
+          }
           const existing = await db.prepare(`
             SELECT c.id FROM eth_social_conversations c
             JOIN eth_social_participants a ON a.conversation_id = c.id AND a.account_id = ?
@@ -385,7 +394,8 @@ export const Route = createFileRoute('/api/social')({
           if (action === 'create_story' && !mediaId) return json({ error: 'Stories need an image.' }, 400)
           const id = crypto.randomUUID()
           if (action === 'create_story') {
-            await db.prepare('INSERT INTO eth_social_stories (id, account_id, media_asset_id, caption, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, account.id, mediaId, text, now, now + 24 * 60 * 60 * 1000).run()
+            const audience = body.audience === 'close_friends' ? 'close_friends' : 'public'
+            await db.prepare('INSERT INTO eth_social_stories (id, account_id, media_asset_id, caption, created_at, expires_at, audience) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, account.id, mediaId, text, now, now + 24 * 60 * 60 * 1000, audience).run()
           } else {
             await db.prepare('INSERT INTO eth_social_posts (id, account_id, body, media_asset_id, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, account.id, text, mediaId, now).run()
           }

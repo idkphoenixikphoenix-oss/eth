@@ -274,7 +274,7 @@ export const Route = createFileRoute("/api/member/media")({
           }
           const mime = file.type.toLowerCase();
           const isMessageAudio = category === 'social_message' && mime.startsWith('audio/')
-          const isMessageVideo = category === 'social_message' && mime.startsWith('video/')
+          const isMessageVideo = (category === 'social_message' || category === 'social_post') && mime.startsWith('video/')
           const format = isMusic || isMessageAudio
             ? allowedAudioTypes.get(mime)
             : isMessageVideo ? allowedVideoTypes.get(mime) : allowedTypes.get(mime);

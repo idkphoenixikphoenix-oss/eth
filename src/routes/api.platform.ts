@@ -83,9 +83,13 @@ export const Route = createFileRoute('/api/platform')({
             db.prepare('SELECT a.id AS accountId,a.username,a.display_name AS displayName,m.role FROM eth_community_members m JOIN accounts a ON a.id=m.account_id WHERE m.community_id=? ORDER BY CASE m.role WHEN \'owner\' THEN 0 WHEN \'admin\' THEN 1 WHEN \'moderator\' THEN 2 ELSE 3 END,m.joined_at LIMIT 200').bind(id).all<Record<string,unknown>>(),
           ])
           const joinRequests = role && ['owner','admin','moderator'].includes(role.role) ? await db.prepare("SELECT r.account_id AS accountId,a.username,a.display_name AS displayName FROM eth_community_join_requests r JOIN accounts a ON a.id=r.account_id WHERE r.community_id=? AND r.status='pending' ORDER BY r.created_at").bind(id).all<Record<string,unknown>>() : {results:[]}
-          const channelId = url.searchParams.get('channel') || String((channels.results ?? [])[0]?.id ?? '')
+          const requestedChannelId = url.searchParams.get('channel') || ''
+          const defaultChannelId = String((channels.results ?? [])[0]?.id ?? '')
+          const channelId = requestedChannelId || defaultChannelId
           let messages: Record<string,unknown>[] = []
           if (channelId && role) {
+            const channel = await db.prepare('SELECT id FROM eth_community_channels WHERE id=? AND community_id=? LIMIT 1').bind(channelId,id).first<{id:string}>()
+            if (!channel) return json({error:'Channel not found in this community.'},404)
             const rows = await db.prepare('SELECT m.id,m.body,m.parent_id AS parentId,m.created_at AS createdAt,a.username,a.display_name AS displayName,ep.avatar_url AS avatarUrl FROM eth_community_messages m JOIN accounts a ON a.id=m.account_id JOIN profiles p ON p.account_id=a.id JOIN eth_profiles ep ON ep.id=p.id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 80').bind(channelId).all<Record<string,unknown>>()
             messages = (rows.results ?? []).reverse()
           }

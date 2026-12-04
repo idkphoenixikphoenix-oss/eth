@@ -78,7 +78,7 @@ export const Route = createFileRoute('/api/profiles/$username')({
         const cookie = request.headers.get('cookie')?.match(/(?:^|;\s*)eth_visitor=([A-Za-z0-9_-]{32,100})(?:;|$)/)?.[1]
         const token = visitorCookie(request)
         const account = await currentAccount(request)
-        if (!account || account.role !== 'owner') {
+        if ((!account || account.role !== 'owner') && member.customization?.showProfileViews !== false) {
           const inserted = await db.insert(profileViews).values({ profileId: member.id, visitorHash: await digest(token), visitDate: new Date().toISOString().slice(0, 10) }).onConflictDoNothing().returning({ profileId: profileViews.profileId })
           if (inserted.length) member.stats.views += 1
         }

@@ -52,8 +52,7 @@ export function ProfileTopBar({ m }: { m: Member }) {
         <Link to="/$username" params={{ username: m.username }} activeOptions={{ exact: true }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
           Profile
         </Link>
-        <ProfileHighlights m={m} />
-      {m.customization?.showProjects !== false && m.projects.length > 0 && (
+        {m.customization?.showProjects !== false && m.projects.length > 0 && (
           <Link to="/$username/projects" params={{ username: m.username }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
             Projects
           </Link>
@@ -564,6 +563,7 @@ function DefaultLayout({ m }: { m: Member }) {
         <div className="my-6 h-px bg-border" />
         <Reactions m={m} />
       </div>
+      <ProfileHighlights m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section
@@ -600,6 +600,7 @@ function PortfolioLayout({ m }: { m: Member }) {
         <div className="h-px bg-border" />
         <Reactions m={m} />
       </aside>
+      <ProfileHighlights m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && <div>
         <Section title="Selected work">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
@@ -627,6 +628,7 @@ function MinimalLayout({ m }: { m: Member }) {
         <Links m={m} variant={m.customization?.linkStyle ?? 'list'} />
         <DiscordServerWidget m={m} />
       </div>
+      <ProfileHighlights m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section title="Projects">

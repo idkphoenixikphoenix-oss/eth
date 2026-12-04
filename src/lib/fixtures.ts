@@ -86,6 +86,7 @@ export type ProfileCustomization = {
   showDiscordWidget?: boolean;
   showHighlights?: boolean;
   showGallery?: boolean;
+  showGuestbook?: boolean;
   galleryImages?: string[];
   showActivity?: boolean;
   showOnline?: boolean;
@@ -144,6 +145,7 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   showDiscordWidget: true,
   showHighlights: true,
   showGallery: true,
+  showGuestbook: true,
   showActivity: true,
   showOnline: true,
   showProfileViews: true,

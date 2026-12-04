@@ -60,7 +60,7 @@ async function digest(value: string) {
     .join("");
 }
 
-async function hashPassword(
+export async function hashPassword(
   password: string,
   salt = crypto.getRandomValues(new Uint8Array(16)),
   iterations = 100000,
@@ -269,7 +269,7 @@ export async function currentAccount(request: Request) {
     .prepare(
       `
     SELECT a.id, a.email, a.username, a.display_name, a.role, a.account_status,
-           a.force_password_change, s.id AS session_id
+           a.force_password_change, a.email_verified, s.id AS session_id
     FROM sessions s JOIN accounts a ON a.id = s.account_id
     WHERE s.id = ? AND s.revoked_at IS NULL
       AND julianday(s.expires_at) > julianday('now') AND a.account_status = 'active'
@@ -284,6 +284,7 @@ export async function currentAccount(request: Request) {
       role: string;
       account_status: string;
       force_password_change: number;
+      email_verified: number;
       session_id: string;
     }>();
   return row;
@@ -774,6 +775,52 @@ export async function me(request: Request) {
       username: account.username,
       displayName: account.display_name,
       role: account.role,
+      emailVerified: account.email_verified === 1,
     },
   });
+}
+
+export async function changePassword(request: Request) {
+  if (!originIsValid(request)) return json({ error: "Origin rejected." }, 403);
+  const account = await currentAccount(request);
+  if (!account) return json({ error: "Sign in to change your password." }, 401);
+  if (!(await allowRateLimitedAction("password-change", account.id, 5, 15 * 60 * 1000))) {
+    return json({ error: "Too many password change attempts. Try again later." }, 429);
+  }
+
+  let body: Record<string, unknown>;
+  try { body = await request.json() as Record<string, unknown>; }
+  catch { return json({ error: "Invalid request." }, 400); }
+
+  const currentPassword = body.currentPassword;
+  const newPassword = body.newPassword;
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+    return json({ error: "Enter your current password and a new password." }, 400);
+  }
+  if (newPassword.length < 12 || newPassword.length > 256) {
+    return json({ error: "Your new password must be at least 12 characters." }, 400);
+  }
+  if (newPassword === currentPassword) {
+    return json({ error: "Choose a password different from your current one." }, 400);
+  }
+
+  const stored = await db.prepare("SELECT password_hash FROM accounts WHERE id = ? AND account_status = 'active' LIMIT 1")
+    .bind(account.id).first<{ password_hash: string }>();
+  if (!stored || !(await verifyPassword(currentPassword, stored.password_hash))) {
+    return json({ error: "Your current password is incorrect." }, 401);
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  try {
+    await db.batch([
+      db.prepare("UPDATE accounts SET password_hash = ?, force_password_change = 0 WHERE id = ?")
+        .bind(passwordHash, account.id),
+      db.prepare("UPDATE sessions SET revoked_at = CURRENT_TIMESTAMP WHERE account_id = ? AND id <> ? AND revoked_at IS NULL")
+        .bind(account.id, account.session_id),
+    ]);
+    return json({ ok: true, message: "Password updated. Other active sessions were signed out." });
+  } catch (error) {
+    console.error("Password change failed:", error);
+    return json({ error: "Could not update your password. Try again." }, 500);
+  }
 }

@@ -29,7 +29,7 @@ const editorGroups = [
     ["layout", "Layout"], ["accent", "Colors"], ["background", "Background"],
   ] },
   { label: "CONTENT", items: [
-    ["links", "Social links"], ["projects", "Projects"], ["community", "Community"], ["usernames", "Username slots"],
+    ["links", "Social links"], ["projects", "Projects"], ["gallery", "Gallery"], ["community", "Community"], ["usernames", "Username slots"],
   ] },
   { label: "EXPERIENCE", items: [
     ["music", "Music"], ["sounds", "Sound design"], ["cursor", "Cursor"], ["effects", "Visual effects"], ["animation", "Animation"],
@@ -43,7 +43,7 @@ const editorCategoryLabels: Record<EditorCategory, string> = {
   identity: "Identity", avatar: "Avatar", banner: "Banner", bio: "About me",
   status: "Status", skills: "Skills", privacy: "Privacy", layout: "Layout",
   accent: "Colors", background: "Background", links: "Social links",
-  projects: "Projects", community: "Community", usernames: "Username slots", music: "Music",
+  projects: "Projects", gallery: "Gallery", community: "Community", usernames: "Username slots", music: "Music",
   sounds: "Sound design", cursor: "Cursor", effects: "Visual effects",
   animation: "Animation", preview: "Preview", backup: "Backup & tools",
 };
@@ -218,8 +218,19 @@ function isValidProfileBackup(value: unknown): value is Partial<Member> {
   return true;
 }
 
+type ProfileVersion = { id: string; createdAt: number; profile: Partial<Member> };
+function editableProfileSnapshot(value: Member): Partial<Member> {
+  const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = value;
+  void id; void email; void stats; void discord; void invitedBy; void account; void badges; void badgeDetails; void joined; void featured;
+  return editable;
+}
 function Editor() {
   const [member, setMember] = useState<Member | null>(null);
+  const [versions, setVersions] = useState<ProfileVersion[]>([]);
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryDraft, setGalleryDraft] = useState("");
+  const [gallerySaving, setGallerySaving] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
@@ -237,6 +248,12 @@ function Editor() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/member/gallery", { cache: "no-store" }).then(async response => response.ok ? await response.json() as { images?: string[] } : { images: [] }).then(data => { if (active) setGalleryImages(data.images ?? []); }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     fetch("/api/member/profile", { cache: "no-store" })
       .then(async (response) => {
         const body = (await response.json()) as {
@@ -251,6 +268,24 @@ function Editor() {
         if (active) {
           setMember(value);
           setDraft(value);
+          const key = "eth-profile-history-v1:" + value.username;
+          let initial: ProfileVersion[] = [{ id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(value) }];
+          try {
+            const stored = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
+            const valid = Array.isArray(stored) ? stored.filter((entry): entry is ProfileVersion =>
+              !!entry && typeof entry === "object" && typeof (entry as ProfileVersion).id === "string" &&
+              typeof (entry as ProfileVersion).createdAt === "number" && isValidProfileBackup((entry as ProfileVersion).profile)
+            ).slice(0, 12) : [];
+            if (valid.length) initial = valid;
+            localStorage.setItem(key, JSON.stringify(initial));
+          } catch { /* Cloud history still works when browser storage is unavailable. */ }
+          setVersions(initial);
+          void fetch('/api/member/profile-history', { cache: 'no-store' }).then(async response => response.ok ? await response.json() as { versions?: ProfileVersion[] } : { versions: [] }).then(data => {
+            if (!active || !Array.isArray(data.versions)) return;
+            const remote = data.versions.filter(entry => !!entry && typeof entry.id === 'string' && typeof entry.createdAt === 'number' && isValidProfileBackup(entry.profile)).slice(0, 12);
+            if (remote.length) { setVersions(remote); try { localStorage.setItem(key, JSON.stringify(remote)); } catch { /* Optional local cache. */ } }
+            else void Promise.all(initial.map(version => fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(version) }).catch(() => undefined)));
+          }).catch(() => undefined);
         }
       })
       .catch((cause: unknown) => {
@@ -267,6 +302,14 @@ function Editor() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try { setShowOnboarding(localStorage.getItem("eth-profile-onboarding-dismissed") !== "1"); }
+      catch { setShowOnboarding(true); }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -306,11 +349,39 @@ function Editor() {
     }
   }
 
-  function exportableProfile() {
-    if (!draft) return {};
-    const { id, email, stats, discord, invitedBy, account, badges, badgeDetails, joined, featured, ...editable } = draft;
-    void id; void email; void stats; void discord; void invitedBy; void account; void badges; void badgeDetails; void joined; void featured;
-    return editable;
+  async function saveGallery(next: string[]) {
+    setGallerySaving(true); setError("");
+    try { const response = await fetch("/api/member/gallery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: next }) }); const data = await response.json() as { images?: string[]; error?: string }; if (!response.ok) throw new Error(data.error ?? "Could not save gallery."); setGalleryImages(data.images ?? next); setNotice("Gallery saved."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save gallery."); }
+    finally { setGallerySaving(false); }
+  }
+
+  async function uploadGalleryFile(file: File) {
+    setGallerySaving(true); setError("");
+    try {
+      const form = new FormData(); form.append("file", file); form.append("category", "gallery");
+      const upload = await fetch("/api/member/media", { method: "POST", body: form });
+      const uploaded = await upload.json() as { url?: string; error?: string };
+      if (!upload.ok || !uploaded.url) throw new Error(uploaded.error ?? "Could not upload gallery image.");
+      const next = [...galleryImages, uploaded.url].slice(0, 12);
+      const save = await fetch("/api/member/gallery", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ images: next }) });
+      const result = await save.json() as { images?: string[]; error?: string };
+      if (!save.ok) throw new Error(result.error ?? "Image uploaded, but the gallery could not be saved.");
+      setGalleryImages(result.images ?? next); setNotice("Image uploaded and added to your gallery.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not upload gallery image."); }
+    finally { setGallerySaving(false); }
+  }
+
+  function exportableProfile() { return draft ? editableProfileSnapshot(draft) : {}; }
+  function restoreVersion(version: ProfileVersion) {
+    if (!draft || !isValidProfileBackup(version.profile)) return;
+    setDraft(current => current ? { ...current, ...version.profile } : current);
+    setNotice("Version loaded into your draft. Review it and publish to restore it."); setError("");
+  }
+  function removeVersion(id: string) {
+    void fetch('/api/member/profile-history', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => undefined);
+    const next = versions.filter(version => version.id !== id); setVersions(next);
+    if (draft) { try { localStorage.setItem("eth-profile-history-v1:" + draft.username, JSON.stringify(next)); } catch { /* local history is optional */ } }
   }
 
   function exportEditableProfile() {
@@ -429,9 +500,14 @@ function Editor() {
       };
       if (!response.ok || !body.member)
         throw new Error(body.error ?? "Could not save profile changes.");
-      setMember(body.member);
-      setDraft(body.member);
-      setNotice("Profile changes saved to the database.");
+      const nextVersion: ProfileVersion = { id: crypto.randomUUID(), createdAt: Date.now(), profile: editableProfileSnapshot(body.member) };
+      const nextVersions = [nextVersion, ...versions.filter(version => JSON.stringify(version.profile) !== JSON.stringify(nextVersion.profile))].slice(0, 12);
+      setVersions(nextVersions);
+      let cloudHistorySaved = false;
+      try { const historyResponse = await fetch('/api/member/profile-history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(nextVersion) }); cloudHistorySaved = historyResponse.ok; } catch { /* Browser history remains available if cloud history is unavailable. */ }
+      try { localStorage.setItem("eth-profile-history-v1:" + body.member.username, JSON.stringify(nextVersions)); } catch { /* local history is optional */ }
+      setMember(body.member); setDraft(body.member);
+      setNotice(cloudHistorySaved ? "Profile changes saved. Version history synced to your account and this browser." : "Profile saved. A browser-local snapshot was added; cloud history could not sync.");
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -480,8 +556,24 @@ function Editor() {
       </div>
     );
 
+  const setupSteps = [
+    { label: "Add a profile image", done: Boolean(draft.avatarUrl), category: "avatar" as EditorCategory },
+    { label: "Write your introduction", done: Boolean(draft.bio.trim()), category: "bio" as EditorCategory },
+    { label: "Add a profile title", done: Boolean(draft.title?.trim()), category: "identity" as EditorCategory },
+    { label: "Add social links", done: draft.links.some(item => item.title.trim() && item.url.trim()), category: "links" as EditorCategory },
+    { label: "Showcase a project", done: draft.projects.some(item => item.title.trim()), category: "projects" as EditorCategory },
+    { label: "Add skills", done: draft.skills.length > 0, category: "skills" as EditorCategory },
+    { label: "Choose your profile design", done: draft.accent !== "#758DEB" || Boolean(draft.background) || draft.layout !== "default", category: "accent" as EditorCategory },
+  ];
+  const setupComplete = setupSteps.filter(step => step.done).length;
+
   return (
     <div className="space-y-6">
+      {showOnboarding && setupComplete < setupSteps.length && <section className="rounded-xl border border-border bg-eth-bg-2 p-4 sm:p-5" aria-labelledby="profile-setup-title">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-text-3">Getting started</p><h2 id="profile-setup-title" className="mt-1 text-sm font-semibold">Make your profile yours</h2><p className="mt-1 text-xs text-text-3">{setupComplete} of {setupSteps.length} essentials completed. Your changes stay in draft until you publish.</p></div><button type="button" onClick={() => { setShowOnboarding(false); try { localStorage.setItem("eth-profile-onboarding-dismissed", "1"); } catch { /* storage is optional */ } }} className="rounded-md px-2 py-1 text-[10px] text-text-3 hover:text-foreground">Dismiss</button></div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#758DEB] transition-all" style={{ width: (setupComplete / setupSteps.length * 100) + "%" }}/></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{setupSteps.map(step => <button key={step.label} type="button" onClick={() => setActiveCategory(step.category)} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-left transition hover:bg-white/[.035]"><span className={'grid size-5 shrink-0 place-items-center rounded-full border text-[10px] '+(step.done?'border-emerald-300/30 bg-emerald-300/10 text-emerald-200':'border-border text-text-3')}>{step.done?'✓':'·'}</span><span className="text-xs">{step.label}</span></button>)}</div>
+      </section>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-text-3 hover:text-text-2">
@@ -681,7 +773,7 @@ function Editor() {
                   <ToolButton label="Hide about section" onClick={() => updateCustomization({showBio:false})} />
                   <ToolButton label="Hide likes and views" onClick={() => updateCustomization({showReactions:false})} />
                   <ToolButton label="Disable community widget" onClick={() => updateCustomization({showDiscordWidget:false,discordWidgetEnabled:false})} />
-                  <ToolButton label="Restore section visibility" onClick={() => updateCustomization({showBio:true,showLinks:true,showProjects:true,showSkills:true,showMeta:true,showStatus:true,showReactions:true,showDiscordWidget:true})} />
+                  <ToolButton label="Restore section visibility" onClick={() => updateCustomization({showBio:true,showLinks:true,showProjects:true,showSkills:true,showMeta:true,showStatus:true,showReactions:true,showDiscordWidget:true,showGuestbook:true,showGallery:true})} />
                 </div>
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Privacy checklist</p><ul className="mt-2 space-y-1.5 text-[11px] text-text-3"><li>{draft.visibility==="public"?"Public and discoverable":draft.visibility==="unlisted"?"Direct link only":"Profile hidden"}</li><li>{draft.location&&draft.customization?.showMeta!==false?"Location is visible":"Location is hidden or empty"}</li><li>{draft.status&&draft.customization?.showStatus!==false?"Status is visible":"Status is hidden or empty"}</li><li>{draft.customization?.showDiscordWidget!==false&&draft.customization?.discordWidgetEnabled?"Discord widget enabled":"Discord widget disabled"}</li></ul></div>
               </EditorPanel>}
@@ -771,6 +863,7 @@ function Editor() {
                 </div>
               </EditorPanel>}
 
+              {activeCategory === "gallery" && <EditorPanel title="Profile gallery" description="Build a photo grid on your public profile. Add direct image links or ETH media paths."><ToggleRow label="Show gallery on public profile" checked={draft.customization?.showGallery!==false} onChange={checked=>updateCustomization({showGallery:checked})} /><label className="block rounded-lg border border-dashed border-border p-3 text-xs text-text-2">Upload from your device<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={gallerySaving || galleryImages.length >= 12} onChange={event => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (file) void uploadGalleryFile(file); }} className="mt-2 block w-full text-[11px]"/></label><div className="flex gap-2"><input value={galleryDraft} onChange={event => setGalleryDraft(event.target.value)} placeholder="https://… or /api/media/…" className="h-10 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-xs"/><button type="button" disabled={gallerySaving || !galleryDraft.trim() || galleryImages.length >= 12} onClick={() => { const next = [...galleryImages, galleryDraft.trim()]; setGalleryDraft(""); void saveGallery(next); }} className="rounded-md border border-border px-3 text-xs disabled:opacity-40">Add</button></div><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{galleryImages.map((src,index)=><div key={src} className="relative overflow-hidden rounded-lg border border-border"><img src={src} alt={`Gallery image ${index+1}`} className="aspect-[4/3] w-full object-cover"/><button type="button" onClick={() => void saveGallery(galleryImages.filter((_,i)=>i!==index))} className="absolute right-1 top-1 rounded bg-black/80 px-2 py-1 text-[10px] text-white">Remove</button></div>)}</div><p className="mt-3 text-[10px] text-text-3">{galleryImages.length}/12 images · Saves immediately and appears in every profile layout.</p></EditorPanel>}
               {activeCategory === "projects" && <EditorPanel title="Projects & work" description="Show what you've made. Feature your strongest work and keep the order intentional.">
                 <div className="flex items-center justify-between"><span className="text-xs text-text-2">{draft.projects.length} projects</span><button type="button" disabled={draft.projects.length>=20} onClick={()=>set("projects",[...draft.projects,{id:crypto.randomUUID(),slug:"project-"+(draft.projects.length+1),title:"",summary:"",category:"Other",status:"In development",technologies:[],image:""}])} className="rounded-md border border-border px-2.5 py-1.5 text-[11px] disabled:opacity-40"><Plus className="mr-1 inline size-3"/>Add project</button></div>
                 {draft.projects.map((project,index)=><div key={project.id} className="space-y-2 rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span className="text-[10px] text-text-3">PROJECT {index+1}</span><div className="flex gap-1"><button type="button" disabled={index===0} onClick={()=>set("projects",moveItem(draft.projects,index,-1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↑</button><button type="button" disabled={index===draft.projects.length-1} onClick={()=>set("projects",moveItem(draft.projects,index,1))} className="rounded border border-border px-2 py-1 text-[10px] disabled:opacity-30">↓</button><button type="button" onClick={()=>set("projects",draft.projects.filter((_,i)=>i!==index))} className="rounded border border-border px-2 py-1 text-[10px] text-rose-200">Remove</button></div></div><TextField label="Project name" value={project.title} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,title:value,slug:value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||item.slug}:item))} /><TextField label="Description" value={project.summary} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,summary:value}:item))} /><TextField label="Project slug" value={project.slug} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,slug:value.toLowerCase().trim().replace(/[^a-z0-9-]+/g,"-").replace(/^-|-$/g,"").slice(0,64)}:item))} /><TextField label="Repository URL" value={project.repo??""} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,repo:value||undefined}:item))} /><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-text-3">Status<select value={project.status} onChange={(event)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,status:event.target.value as Project["status"]}:item))} className="mt-1 h-9 w-full rounded-md border border-border bg-black/30 px-2 text-xs text-foreground"><option>In development</option><option>Active</option><option>Completed</option><option>Archived</option></select></label><label className="flex items-end gap-2 pb-2 text-[11px] text-text-2"><input type="checkbox" checked={project.featured===true} onChange={(event)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,featured:event.target.checked}:item))} className="accent-white"/>Featured work</label></div><TextField label="Category" value={project.category} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,category:value}:item))} /><TextField label="Tools / technologies (comma separated)" value={project.technologies.join(", ")} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,technologies:value.split(",").map((part)=>part.trim()).filter(Boolean)}:item))} /><TextField label="Project URL" value={project.url??""} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,url:value||undefined}:item))} /><TextField label="Artwork URL" value={project.image} onChange={(value)=>set("projects",draft.projects.map((item,i)=>i===index?{...item,image:value}:item))} /><label className="block text-[10px] text-text-3">Upload artwork<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={!!uploading} onChange={(event)=>{void uploadImage("project",event.target.files?.[0],index);event.currentTarget.value="";}} className="mt-1 block w-full text-xs"/></label></div>)}
@@ -791,6 +884,7 @@ function Editor() {
               </EditorPanel>}
 
               {activeCategory === "community" && <EditorPanel title="Community connection" description="Connect a Discord server widget to your public profile. The server must have its widget enabled by an administrator.">
+                <ToggleRow label="Show guestbook" checked={draft.customization?.showGuestbook!==false} onChange={(checked)=>updateCustomization({showGuestbook:checked})} />
                 <ToggleRow label="Show Discord server widget" checked={draft.customization?.discordWidgetEnabled===true} onChange={(checked)=>updateCustomization({discordWidgetEnabled:checked})} />
                 <TextField label="Discord server ID" value={draft.customization?.discordServerId??""} onChange={(value)=>updateCustomization({discordServerId:value.replace(/\D/g,"").slice(0,20)})} />
                 <ChoiceGroup label="Widget theme" value={draft.customization?.discordWidgetTheme??"dark"} options={[["dark","Dark"],["light","Light"]]} onChange={(value)=>updateCustomization({discordWidgetTheme:value as ProfileCustomization["discordWidgetTheme"]})} />
@@ -899,6 +993,13 @@ function Editor() {
               {activeCategory === "backup" && <EditorPanel title="Backup & profile tools" description="Take your editable profile data with you. Backups exclude private account and moderation metadata.">
                 <div className="grid gap-2 sm:grid-cols-2"><button type="button" onClick={exportEditableProfile} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">↓ Export backup</span><span className="mt-1 block text-[10px] text-text-3">Download editable JSON</span></button><button type="button" onClick={()=>void copyValue(JSON.stringify(exportableProfile(),null,2))} className="rounded-lg border border-border p-3 text-left hover:bg-white/[0.04]"><span className="block text-xs font-medium text-foreground">Copy profile data</span><span className="mt-1 block text-[10px] text-text-3">Copy a JSON snapshot</span></button></div>
                 <label className="block rounded-lg border border-dashed border-border p-4 text-center text-xs text-text-2 hover:bg-white/[0.03]"><input type="file" accept="application/json,.json" className="sr-only" onChange={async (event)=>{const file=event.target.files?.[0];event.currentTarget.value="";if(!file)return;try{const parsed=JSON.parse(await file.text()) as unknown;if(!isValidProfileBackup(parsed))throw new Error("Invalid profile backup. Check that its profile fields and lists are valid.");const keys=["username","displayName","title","bio","status","location","accent","layout","background","avatarUrl","bannerUrl","category","visibility","links","skills","projects","music","customization"] as const;const patch=Object.fromEntries(keys.filter((key)=>key in parsed).map((key)=>[key,parsed[key]])) as Partial<Member>;setDraft((current)=>current?{...current,...patch}:current);setNotice("Backup imported into your draft. Review it, then publish.");setError("");}catch(cause){setError(cause instanceof Error?cause.message:"Could not import that backup.");}}}/><span className="font-medium text-foreground">Import a JSON backup</span><span className="mt-1 block text-[10px] text-text-3">Loads into your draft only. Nothing publishes automatically.</span></label>
+                <div className="rounded-lg border border-border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-medium text-foreground">Version history</p><p className="mt-1 text-[10px] text-text-3">Up to 12 snapshots sync with your account. Restores load into your draft and never publish automatically.</p></div><span className="font-mono text-[10px] text-text-3">{versions.length}/12</span></div>
+                  <div className="mt-3 space-y-2">
+                    {versions.map(version => <div key={version.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2"><div className="min-w-0 flex-1"><p className="text-[11px] text-foreground">{new Date(version.createdAt).toLocaleString()}</p><p className="text-[10px] text-text-3">{String(version.profile.displayName ?? "Profile")} · {String(version.profile.links?.length ?? 0)} links · {String(version.profile.projects?.length ?? 0)} projects</p></div><button type="button" onClick={() => restoreVersion(version)} className="rounded-md border border-border px-2 py-1 text-[10px] text-text-2 hover:text-foreground">Restore to draft</button><button type="button" onClick={() => removeVersion(version.id)} aria-label="Delete version" className="rounded-md px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10">Delete</button></div>)}
+                    {!versions.length && <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[10px] text-text-3">No local versions yet. Publish a profile change to create the first snapshot.</p>}
+                  </div>
+                </div>
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Profile health</p><div className="mt-3 space-y-2">{[["Username",!!draft.username.trim()],["Display name",!!draft.displayName.trim()],["Bio",!!draft.bio.trim()],["Avatar",!!draft.avatarUrl],["At least one complete link",draft.links.some((item)=>item.title.trim()&&item.url.trim())],["Project showcased",draft.projects.some((item)=>item.title.trim())]].map(([label,ok])=><div key={String(label)} className="flex items-center justify-between text-[11px]"><span className="text-text-2">{label}</span><span className={ok?"text-emerald-300":"text-text-3"}>{ok?"Ready":"Missing"}</span></div>)}</div></div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Copy public profile URL" onClick={()=>void copyValue("https://ethereums.me/"+draft.username)} />

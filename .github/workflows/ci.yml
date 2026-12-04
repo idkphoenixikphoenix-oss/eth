@@ -88,6 +88,80 @@ jobs:
           assert required <= actual, f'Missing Arcade tables: {sorted(required - actual)}'
           print('Validated Arcade migrations and preserved the 10,000 + 500 grant + 300 daily credits.')
           PY
+      - name: Validate moderation appeals migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0027_moderation_appeals.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_moderation_appeals)')}
+          required = {'id', 'account_id', 'category', 'reference_id', 'subject', 'explanation', 'status', 'staff_response', 'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'}
+          assert required <= columns, f'Missing appeal columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation) VALUES ('ok','acct','account','Appeal','Detailed explanation')")
+          for category, status in [('invalid','open'), ('account','invalid')]:
+              try:
+                  db.execute("INSERT INTO eth_moderation_appeals (id,account_id,category,subject,explanation,status) VALUES (?,?,?,?,?,?)", ('bad-' + category + status, 'acct', category, 'Appeal', 'Detailed explanation', status))
+                  raise AssertionError(f'Invalid category/status pair was accepted: {category}/{status}')
+              except sqlite3.IntegrityError:
+                  pass
+          print('Validated moderation appeal schema and category/status constraints.')
+          PY
+      - name: Validate profile version history migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0029_profile_versions.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_profile_versions)')}
+          required = {'id', 'profile_id', 'account_id', 'snapshot', 'created_at'}
+          assert required <= columns, f'Missing profile version columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_profile_versions (id,profile_id,account_id,snapshot) VALUES ('v1','p1','a1','{}')")
+          assert db.execute("SELECT COUNT(*) FROM eth_profile_versions").fetchone()[0] == 1
+          print('Validated persistent profile version history schema.')
+          PY
+      - name: Validate email authentication migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0028_auth_email_tokens.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_auth_email_tokens)')}
+          required = {'id', 'account_id', 'token_hash', 'purpose', 'expires_at', 'used_at', 'created_at'}
+          assert required <= columns, f'Missing email token columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('v1','acct','hash1','verify_email',9999999999999)")
+          db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('r1','acct','hash2','password_reset',9999999999999)")
+          try:
+              db.execute("INSERT INTO eth_auth_email_tokens (id,account_id,token_hash,purpose,expires_at) VALUES ('bad','acct','hash3','other',9999999999999)")
+              raise AssertionError('Invalid email token purpose was accepted')
+          except sqlite3.IntegrityError:
+              pass
+          print('Validated email verification and password recovery token schema.')
+          PY
+      - name: Validate announcements migration
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(':memory:')
+          db.executescript((Path('migrations/0026_eth_announcements.sql')).read_text())
+          columns = {row[1] for row in db.execute('PRAGMA table_info(eth_announcements)')}
+          required = {'id', 'title', 'body', 'tone', 'status', 'starts_at', 'ends_at', 'created_by', 'created_at', 'updated_at'}
+          assert required <= columns, f'Missing announcement columns: {sorted(required - columns)}'
+          db.execute("INSERT INTO eth_announcements (id,title,body,tone,status,created_by,created_at,updated_at) VALUES ('a1','Update','Message','info','published','owner',1,1)")
+          try:
+              db.execute("INSERT INTO eth_announcements (id,title,body,tone,status,created_by,created_at,updated_at) VALUES ('a2','Bad','Message','invalid','published','owner',1,1)")
+              raise AssertionError('Invalid announcement tone was accepted')
+          except sqlite3.IntegrityError:
+              pass
+          print('Validated announcement schema and tone/status constraints.')
+          PY
       - name: Build production bundle
         run: pnpm build
       - name: Typecheck

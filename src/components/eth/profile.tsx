@@ -201,6 +201,12 @@ function ProfileHighlights({ m }: { m: Member }) {
   return <section className="mt-8"><div className="mb-3 flex items-center justify-between"><h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Story highlights</h2><span className="text-[10px] text-text-3">{highlights.length} collections</span></div><div className="flex gap-3 overflow-x-auto pb-2">{highlights.map(highlight=><a key={highlight.id} href={highlight.items[0] ? '/api/media/' + highlight.items[0].mediaAssetId : '#'} target="_blank" rel="noopener noreferrer" className="group w-20 shrink-0 text-center">{highlight.items[0]&&<span className="block rounded-full bg-gradient-to-tr from-fuchsia-500 via-orange-400 to-amber-300 p-[2px]"><img src={'/api/media/'+highlight.items[0].mediaAssetId} alt="" className="aspect-square w-full rounded-full border-2 border-black object-cover transition group-hover:scale-[1.03]"/></span>}<span className="mt-2 block truncate text-[10px] text-text-2">{highlight.title}</span><span className="block text-[9px] text-text-3">{highlight.items.length} stories</span></a>)}</div></section>
 }
 
+function ProfileGallery({ m }: { m: Member }) {
+  const images = m.customization?.galleryImages ?? []
+  if (m.customization?.showGallery === false || !images.length) return null
+  return <section className="mt-8"><div className="mb-3 flex items-center justify-between"><h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Gallery</h2><span className="text-[10px] text-text-3">{images.length} photos</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{images.map((src,index)=><a key={src} href={src} target="_blank" rel="noopener noreferrer" className="group overflow-hidden rounded-lg border border-border bg-white/[.025]"><img src={cdn(src,800)} alt={`Gallery photo ${index+1} from ${m.displayName}`} loading="lazy" className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.035]"/></a>)}</div></section>
+}
+
 function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {
   if (m.customization?.showLinks === false) return null
   if (variant === 'icons') {
@@ -370,7 +376,7 @@ function CommentsPanel({ m }: { m: Member }) {
       setNotice('Report sent to the ETH team.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Report failed.') }
   }
-  if (!enabled) return null
+  if (!enabled || m.customization?.showGuestbook === false) return null
   const orderedComments = comments.filter((comment) => !comment.parentId).flatMap((parent) => [parent, ...comments.filter((comment) => comment.parentId === parent.id)])
   return (
     <section className="mx-auto mt-8 w-full max-w-2xl px-4 pb-16" aria-labelledby="profile-comments-title">
@@ -378,11 +384,11 @@ function CommentsPanel({ m }: { m: Member }) {
       <form onSubmit={submit} className="rounded-xl border border-border bg-eth-bg-2/70 p-3">
         <label htmlFor={`comment-${m.id}`} className="sr-only">Write a comment</label>
         {replyTo && <div className="mb-2 flex items-center justify-between rounded-md bg-white/[0.035] px-2.5 py-1.5 text-[11px] text-text-2"><span>Replying to @{replyTo.username}</span><button type="button" onClick={() => setReplyTo(null)} className="text-text-3 hover:text-foreground">Cancel</button></div>}
-        <textarea id={`comment-${m.id}`} value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} rows={3} placeholder="Leave a thoughtful comment…" className="w-full resize-y bg-transparent px-1 py-1 text-sm outline-none placeholder:text-text-3" />
+        <textarea id={`comment-${m.id}`} value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} rows={3} placeholder="Leave a message on this profile…" className="w-full resize-y bg-transparent px-1 py-1 text-sm outline-none placeholder:text-text-3" />
         <div className="mt-2 flex items-center justify-between gap-3"><span className="text-[10px] text-text-3">Be respectful. Comments may be reviewed.</span><button type="submit" disabled={sending || !body.trim()} className="h-8 rounded-md bg-foreground px-3 text-xs font-medium text-background disabled:opacity-50">{sending ? 'Sending…' : 'Post comment'}</button></div>
       </form>
       {error && <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p>}{notice && <p role="status" className="mt-2 text-xs text-text-2">{notice}</p>}
-      <div className="mt-4 divide-y divide-border">{loading ? <p className="py-5 text-xs text-text-3">Loading comments…</p> : orderedComments.length ? orderedComments.map((comment) => <article key={comment.id} className={cn('py-4', comment.parentId && 'ml-5 border-l border-border pl-4')}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-medium">{comment.authorName} <span className="font-mono font-normal text-text-3">@{comment.authorUsername}</span></p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-text-2">{comment.body}</p></div><div className="flex shrink-0 items-center gap-2">{!comment.parentId && <button type="button" onClick={() => setReplyTo({ id: comment.id, username: comment.authorUsername })} className="text-[10px] text-text-3 hover:text-foreground">Reply</button>}<button type="button" onClick={() => void report(comment.id)} className="text-[10px] text-text-3 hover:text-foreground">Report</button></div></div><time className="mt-2 block text-[10px] text-text-3">{new Date(comment.createdAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })}</time></article>) : <p className="py-5 text-xs text-text-3">No comments yet. Start the conversation.</p>}</div>
+      <div className="mt-4 divide-y divide-border">{loading ? <p className="py-5 text-xs text-text-3">Loading comments…</p> : orderedComments.length ? orderedComments.map((comment) => <article key={comment.id} className={cn('py-4', comment.parentId && 'ml-5 border-l border-border pl-4')}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-medium">{comment.authorName} <span className="font-mono font-normal text-text-3">@{comment.authorUsername}</span></p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-text-2">{comment.body}</p></div><div className="flex shrink-0 items-center gap-2">{!comment.parentId && <button type="button" onClick={() => setReplyTo({ id: comment.id, username: comment.authorUsername })} className="text-[10px] text-text-3 hover:text-foreground">Reply</button>}<button type="button" onClick={() => void report(comment.id)} className="text-[10px] text-text-3 hover:text-foreground">Report</button></div></div><time className="mt-2 block text-[10px] text-text-3">{new Date(comment.createdAt).toLocaleDateString('en', { timeZone: 'UTC', dateStyle: 'medium' })}</time></article>) : <p className="py-5 text-xs text-text-3">No guestbook entries yet. Leave the first message.</p>}</div>
     </section>
   )
 }
@@ -564,6 +570,7 @@ function DefaultLayout({ m }: { m: Member }) {
         <Reactions m={m} />
       </div>
       <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section
@@ -601,6 +608,7 @@ function PortfolioLayout({ m }: { m: Member }) {
         <Reactions m={m} />
       </aside>
       <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && <div>
         <Section title="Selected work">
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${m.customization?.projectColumns ?? 2}, minmax(0, 1fr))` }}>
@@ -629,6 +637,7 @@ function MinimalLayout({ m }: { m: Member }) {
         <DiscordServerWidget m={m} />
       </div>
       <ProfileHighlights m={m} />
+      <ProfileGallery m={m} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section title="Projects">

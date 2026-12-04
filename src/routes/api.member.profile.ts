@@ -275,6 +275,9 @@ export const Route = createFileRoute('/api/member/profile')({
             showStatus: rawCustomization.showStatus !== false,
             showReactions: rawCustomization.showReactions !== false,
             showDiscordWidget: rawCustomization.showDiscordWidget !== false,
+            showGallery: rawCustomization.showGallery !== false,
+            showGuestbook: rawCustomization.showGuestbook !== false,
+            galleryImages: Array.isArray(rawCustomization.galleryImages) ? [...new Set(rawCustomization.galleryImages.slice(0,12).map(safeAsset).filter((value): value is string => Boolean(value)))] : [],
             discordWidgetTheme: ["dark", "light"].includes(String(rawCustomization.discordWidgetTheme)) ? String(rawCustomization.discordWidgetTheme) : "dark",
             discordWidgetHeight: Number.isFinite(Number(rawCustomization.discordWidgetHeight)) ? Math.round(Math.max(200, Math.min(500, Number(rawCustomization.discordWidgetHeight)))) : 350,
           }

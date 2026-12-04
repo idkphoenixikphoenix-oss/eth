@@ -1,0 +1,64 @@
+name: Release ETH to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type YES to apply pending production migrations and deploy
+        required: true
+        default: NO
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eth-production-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ github.ref == 'refs/heads/community-upgrade' && inputs.confirm == 'YES' }}
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate application
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm build
+      - name: Validate Cloudflare credentials
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+      - name: Apply additive production D1 migrations
+        run: pnpm exec wrangler d1 migrations apply eth-production --remote
+      - name: Deploy Worker
+        run: pnpm exec wrangler deploy
+      - name: Verify production routes
+        run: |
+          set -e
+          for path in / /arcade /saved /discover /communities; do
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://ethereums.me$path")"
+            echo "$path -> $status"
+            test "$status" = "200"
+          done
+          api_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://ethereums.me/api/announcements)"
+          echo "/api/announcements -> $api_status"
+          test "$api_status" = "200"
+          wallet_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' https://ethereums.me/api/arcade-wallet)"
+          echo "/api/arcade-wallet (unauthenticated) -> $wallet_status"
+          test "$wallet_status" = "401"

@@ -7,6 +7,7 @@ are uploaded directly to R2; D1 receives metadata and object keys only.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -14,13 +15,15 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from psycopg import sql
 
 import psycopg
 from psycopg.rows import dict_row
 
-DATABASE = os.environ["D1_DATABASE_NAME"]
-BUCKET = os.environ["R2_BUCKET_NAME"]
-DATABASE_URL = os.environ["NETLIFY_DB_URL"]
+DATABASE = os.environ.get("D1_DATABASE_NAME", "")
+BUCKET = os.environ.get("R2_BUCKET_NAME", "")
+DATABASE_URL = os.environ.get("NETLIFY_DB_URL", "")
 ROOT = Path(__file__).resolve().parents[1]
 
 # source table, destination table, columns, JSON columns, boolean columns
@@ -143,7 +146,88 @@ def insert_rows(destination: str, columns: list[str], rows: list[dict[str, Any]]
         run_d1("\n".join(statements[start:start + 100]))
 
 
+def inventory_source() -> None:
+    """Read-only inventory of legacy tables and media-like URL columns."""
+    inventory: list[dict[str, Any]] = []
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=20) as source:
+        with source.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
+            cursor.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name"
+            )
+            tables = [row["table_name"] for row in cursor.fetchall()]
+            for table in tables:
+                cursor.execute(
+                    sql.SQL("SELECT COUNT(*) AS total FROM {}").format(sql.Identifier(table))
+                )
+                total = int(cursor.fetchone()["total"])
+                cursor.execute(
+                    "SELECT column_name, data_type FROM information_schema.columns "
+                    "WHERE table_schema='public' AND table_name=%s ORDER BY ordinal_position",
+                    (table,),
+                )
+                columns = cursor.fetchall()
+                candidates = []
+                for column in columns:
+                    name, data_type = column["column_name"], column["data_type"]
+                    is_media_name = any(term in name.lower() for term in ("url", "asset", "media", "blob", "file", "key"))
+                    is_structured_media = name.lower() in ("customization", "metadata", "settings") and data_type in ("json", "jsonb")
+                    if not is_media_name and not is_structured_media and data_type != "bytea":
+                        continue
+                    if data_type in ("text", "character varying", "character"):
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total FROM {} WHERE {} IS NOT NULL AND {} <> ''").format(
+                                sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                            )
+                        )
+                        nonempty = int(cursor.fetchone()["total"])
+                        cursor.execute(
+                            sql.SQL("SELECT DISTINCT {} AS value FROM {} WHERE {} IS NOT NULL AND {} <> '' LIMIT 5").format(
+                                sql.Identifier(name), sql.Identifier(table), sql.Identifier(name), sql.Identifier(name)
+                            )
+                        )
+                        samples = []
+                        for row in cursor.fetchall():
+                            value = str(row["value"])
+                            parsed = urlsplit(value)
+                            if parsed.scheme and parsed.netloc:
+                                samples.append({"kind": "absolute", "host": parsed.hostname or ""})
+                            else:
+                                parts = [part for part in parsed.path.split("/") if part]
+                                samples.append({"kind": "relative", "prefix": "/" + "/".join(parts[:2]) if parts else "/"})
+                        candidates.append({"column": name, "type": data_type, "nonempty": nonempty, "sample_locations": samples})
+                    elif data_type == "bytea":
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total, COALESCE(SUM(octet_length({})),0) AS bytes FROM {} WHERE {} IS NOT NULL").format(
+                                sql.Identifier(name), sql.Identifier(table), sql.Identifier(name)
+                            )
+                        )
+                        result = cursor.fetchone()
+                        candidates.append({"column": name, "type": data_type, "nonempty": int(result["total"]), "bytes": int(result["bytes"])})
+                    else:
+                        cursor.execute(
+                            sql.SQL("SELECT COUNT(*) AS total FROM {} WHERE {} IS NOT NULL").format(
+                                sql.Identifier(table), sql.Identifier(name)
+                            )
+                        )
+                        candidates.append({"column": name, "type": data_type, "nonempty": int(cursor.fetchone()["total"]), "sample_locations": ["structured data; values omitted"]})
+                if candidates or any(term in table.lower() for term in ("media", "blob", "asset", "music", "file")):
+                    inventory.append({"table": table, "rows": total, "media_candidates": candidates})
+    print(json.dumps({"mode": "read-only-inventory", "tables_found": len(tables), "media_inventory": inventory}, indent=2))
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--inventory-only', action='store_true', help='Inspect source tables and media URL columns without writing to D1 or R2.')
+    args = parser.parse_args()
+    if not DATABASE_URL:
+        raise SystemExit('NETLIFY_DB_URL is required.')
+    if args.inventory_only:
+        inventory_source()
+        return
+    if not DATABASE or not BUCKET:
+        raise SystemExit('D1_DATABASE_NAME and R2_BUCKET_NAME are required for copy mode.')
     for key in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"):
         if not os.environ.get(key):
             raise SystemExit(f"{key} is required.")

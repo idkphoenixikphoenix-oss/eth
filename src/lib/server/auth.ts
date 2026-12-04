@@ -809,7 +809,6 @@ export async function changePassword(request: Request) {
   }
 
   const passwordHash = await hashPassword(newPassword);
-  const now = new Date().toISOString();
   try {
     await db.batch([
       db.prepare("UPDATE accounts SET password_hash = ?, force_password_change = 0 WHERE id = ?")

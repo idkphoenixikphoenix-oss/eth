@@ -306,7 +306,7 @@ export const Route = createFileRoute('/api/platform')({
           let streak=1
           if(prior[0]?.claimDate===yesterday){let expected=now-86400000;for(const claim of prior){if(claim.claimDate===new Date(expected).toISOString().slice(0,10)){streak++;expected-=86400000}else if(claim.claimDate<new Date(expected).toISOString().slice(0,10))break}}
           const amount=100+Math.min(7,streak)*25,id=crypto.randomUUID()
-          const statements=[db.prepare('INSERT INTO eth_arcade_daily_claims (account_id,claim_date,amount,created_at) VALUES (?,?,?,?)').bind(account.id,today,amount,now),db.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'daily_reward','Daily Arcade reward',?)").bind(id,account.id,amount,now)]
+          const statements=[db.prepare('INSERT INTO eth_arcade_daily_claims (account_id,claim_date,amount,created_at) VALUES (?,?,?,?)').bind(account.id,today,amount,now),db.prepare("INSERT INTO eth_arcade_transactions (id,account_id,amount,kind,note,created_at) VALUES (?,?,?,'daily_reward','Daily Arcade reward',?)").bind(id,account.id,amount,now),db.prepare('INSERT INTO eth_arcade_wallets (account_id,balance,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET balance=eth_arcade_wallets.balance+excluded.balance-10000,updated_at=excluded.updated_at').bind(account.id,10000+amount,now)]
           const unlocked:string[]=[]
           if(prior.length===0)unlocked.push('first_reward')
           if(streak>=3)unlocked.push('streak_3')

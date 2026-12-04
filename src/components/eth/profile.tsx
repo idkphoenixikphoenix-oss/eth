@@ -52,7 +52,8 @@ export function ProfileTopBar({ m }: { m: Member }) {
         <Link to="/$username" params={{ username: m.username }} activeOptions={{ exact: true }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
           Profile
         </Link>
-        {m.customization?.showProjects !== false && m.projects.length > 0 && (
+        <ProfileHighlights m={m} />
+      {m.customization?.showProjects !== false && m.projects.length > 0 && (
           <Link to="/$username/projects" params={{ username: m.username }} className="rounded-md px-2.5 py-1.5 text-text-2 hover:text-foreground" activeProps={{ className: 'text-foreground' }}>
             Projects
           </Link>
@@ -183,6 +184,22 @@ function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left
       )}
     </div>
   )
+}
+
+type PublicHighlight = { id:string; title:string; items:Array<{id:string;mediaAssetId:string;caption:string;createdAt:number}> }
+function ProfileHighlights({ m }: { m: Member }) {
+  const [highlights,setHighlights] = useState<PublicHighlight[]>([])
+  useEffect(() => {
+    if (m.customization?.showHighlights === false) return
+    let active = true
+    fetch('/api/profiles/' + encodeURIComponent(m.username) + '?highlights=1', { cache: 'no-store' })
+      .then(async response => response.ok ? await response.json() as { highlights?: PublicHighlight[] } : { highlights: [] })
+      .then(data => { if (active) setHighlights(data.highlights ?? []) })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [m.username, m.customization?.showHighlights])
+  if (m.customization?.showHighlights === false || !highlights.length) return null
+  return <section className="mt-8"><div className="mb-3 flex items-center justify-between"><h2 className="text-[11px] font-medium uppercase tracking-[.16em] text-text-3">Story highlights</h2><span className="text-[10px] text-text-3">{highlights.length} collections</span></div><div className="flex gap-3 overflow-x-auto pb-2">{highlights.map(highlight=><a key={highlight.id} href={highlight.items[0] ? '/api/media/' + highlight.items[0].mediaAssetId : '#'} target="_blank" rel="noopener noreferrer" className="group w-20 shrink-0 text-center">{highlight.items[0]&&<span className="block rounded-full bg-gradient-to-tr from-fuchsia-500 via-orange-400 to-amber-300 p-[2px]"><img src={'/api/media/'+highlight.items[0].mediaAssetId} alt="" className="aspect-square w-full rounded-full border-2 border-black object-cover transition group-hover:scale-[1.03]"/></span>}<span className="mt-2 block truncate text-[10px] text-text-2">{highlight.title}</span><span className="block text-[9px] text-text-3">{highlight.items.length} stories</span></a>)}</div></section>
 }
 
 function Links({ m, variant }: { m: Member; variant: 'list' | 'icons' }) {

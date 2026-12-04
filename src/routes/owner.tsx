@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import {
-  Award, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare, ShieldCheck,
+  Award, BellRing, ChartColumn, Compass, Film, Image, LayoutDashboard, LayoutTemplate, Menu, MessagesSquare, ShieldCheck,
   MousePointer2, Palette, Plug, ScrollText, Settings, Sparkles, ThumbsUp, Ticket, UserRound, Users, Volume2, Home, Music2, MessageCircle,
   type LucideIcon,
 } from 'lucide-react'
@@ -48,6 +48,7 @@ const groups: { title: string; items: Item[] }[] = [
       { label: 'Reactions', icon: ThumbsUp, href: '/owner/tools/reactions' },
       { label: 'Arcade', icon: Sparkles, to: '/owner/arcade' },
       { label: 'Reports & moderation', icon: ShieldCheck, to: '/owner/community' },
+      { label: 'Announcements', icon: BellRing, href: '/owner/announcements' },
     ],
   },
   {

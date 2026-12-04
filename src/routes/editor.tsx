@@ -773,7 +773,7 @@ function Editor() {
                   <ToolButton label="Hide about section" onClick={() => updateCustomization({showBio:false})} />
                   <ToolButton label="Hide likes and views" onClick={() => updateCustomization({showReactions:false})} />
                   <ToolButton label="Disable community widget" onClick={() => updateCustomization({showDiscordWidget:false,discordWidgetEnabled:false})} />
-                  <ToolButton label="Restore section visibility" onClick={() => updateCustomization({showBio:true,showLinks:true,showProjects:true,showSkills:true,showMeta:true,showStatus:true,showReactions:true,showDiscordWidget:true,showGuestbook:true})} />
+                  <ToolButton label="Restore section visibility" onClick={() => updateCustomization({showBio:true,showLinks:true,showProjects:true,showSkills:true,showMeta:true,showStatus:true,showReactions:true,showDiscordWidget:true,showGuestbook:true,showGallery:true})} />
                 </div>
                 <div className="rounded-lg border border-border p-3"><p className="text-xs font-medium text-foreground">Privacy checklist</p><ul className="mt-2 space-y-1.5 text-[11px] text-text-3"><li>{draft.visibility==="public"?"Public and discoverable":draft.visibility==="unlisted"?"Direct link only":"Profile hidden"}</li><li>{draft.location&&draft.customization?.showMeta!==false?"Location is visible":"Location is hidden or empty"}</li><li>{draft.status&&draft.customization?.showStatus!==false?"Status is visible":"Status is hidden or empty"}</li><li>{draft.customization?.showDiscordWidget!==false&&draft.customization?.discordWidgetEnabled?"Discord widget enabled":"Discord widget disabled"}</li></ul></div>
               </EditorPanel>}

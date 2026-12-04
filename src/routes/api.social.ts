@@ -310,7 +310,8 @@ export const Route = createFileRoute('/api/social')({
             db.prepare('INSERT INTO eth_social_participants (conversation_id, account_id, last_read_at) VALUES (?, ?, ?)').bind(id, account.id, now),
             db.prepare('INSERT INTO eth_social_participants (conversation_id, account_id) VALUES (?, ?)').bind(id, target.id),
           ])
-          return json({ ok: true, conversationId: id })
+          if (requestRequired) await db.prepare("INSERT INTO eth_social_message_requests (conversation_id,sender_id,recipient_id,status,created_at,updated_at) VALUES (?,?,?,'pending',?,?)").bind(id,account.id,target.id,now,now).run()
+          return json({ ok: true, conversationId: id, request: requestRequired })
         }
         if (action === 'add_group_member') {
           const conversationId = String(body.conversationId ?? '')

@@ -284,6 +284,7 @@ export async function currentAccount(request: Request) {
       role: string;
       account_status: string;
       force_password_change: number;
+      email_verified: number;
       session_id: string;
     }>();
   return row;
@@ -774,6 +775,7 @@ export async function me(request: Request) {
       username: account.username,
       displayName: account.display_name,
       role: account.role,
+      emailVerified: account.email_verified === 1,
     },
   });
 }

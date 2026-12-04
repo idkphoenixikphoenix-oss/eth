@@ -70,3 +70,18 @@ The owner ran `pnpm lint` on macOS and reported six errors in five files. This s
 - Explicitly consumed the retained image-width argument until CDN resizing is implemented.
 
 These changes address the six reported lint findings by inspection. The lint command has **not yet been rerun** in this review workspace; the owner must rerun `pnpm lint`, then continue with typecheck, tests, build and Wrangler dry run. Production remains not approved.
+
+
+## Follow-up implementation work (2026-12-04)
+
+The frontend-completion branch now adds the following release candidates; they are not production-deployed yet:
+
+- Member moderation appeals with submission limits, account-scoped history, owner review states and member-visible staff responses (migration 0027).
+- Email verification and password recovery with hashed, expiring, single-use tokens, password reset session revocation, and Resend delivery integration (migration 0028). Delivery remains disabled until `RESEND_API_KEY` and `ETH_EMAIL_FROM` are configured and a real inbox test succeeds.
+- Account-backed profile version history with browser-local fallback and a 12-snapshot cap (migration 0029).
+- A Profile Studio gallery manager, validated R2 uploads under the `gallery` media category, and responsive gallery rendering across all profile layouts.
+- Profile onboarding, owner dashboard shortcuts, platform announcements and password-change UX from the earlier frontend-completion batch.
+
+The Netlify migration remains a separate data-cutover task. The existing copy script transfers profile/social records and global music assets, but does not yet inventory and migrate all historical per-profile music, backgrounds, project artwork, Netlify Blobs or other remote media. Do not cut over until the source schema/storage is inventoried, every referenced media URL is reconciled, and source/destination row and object counts match.
+
+The PR's CI checks now validate the added appeal, email-token and profile-version migrations. A passing CI run is necessary but does not replace production credential setup, email delivery testing, Netlify media reconciliation, signed-in route smoke tests or mobile end-to-end testing.

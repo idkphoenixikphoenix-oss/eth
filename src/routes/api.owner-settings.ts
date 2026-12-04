@@ -432,7 +432,6 @@ export const Route = createFileRoute("/api/owner-settings")({
             // Unique completion marker lets every payout statement prove this request won the close race.
             const now = Date.now() + crypto.getRandomValues(new Uint16Array(1))[0] % 1000;
             const payouts = winners.map((winner,index)=>({accountId:winner.accountId,score:winner.score,prize:Math.floor(Number(tournament.prizePool)*shares[index])})).filter(item=>item.prize>0);
-            const marker = "completed_at=?";
             const statements: RawStatement[] = [
               raw.prepare("UPDATE eth_arcade_tournaments SET status='completed',completed_at=? WHERE id=? AND status NOT IN ('completed','cancelled')").bind(now,id),
               raw.prepare("INSERT INTO eth_owner_audit_log (id,actor,action,details,created_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM eth_arcade_tournaments WHERE id=? AND status='completed' AND completed_at=?)").bind(crypto.randomUUID(),actor,"arcade.tournament.close",JSON.stringify({tournamentId:id,winners:payouts}),now,id,now),

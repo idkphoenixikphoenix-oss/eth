@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   migrate:
-    if: ${{ github.ref == 'refs/heads/integration/eth-production' && inputs.confirm == 'YES' }}
+    if: ${{ (github.ref == 'refs/heads/community-upgrade' || github.ref == 'refs/heads/integration/eth-production') && inputs.confirm == 'YES' }}
     runs-on: ubuntu-latest
     env:
       NETLIFY_DB_URL: ${{ secrets.NETLIFY_DB_URL }}

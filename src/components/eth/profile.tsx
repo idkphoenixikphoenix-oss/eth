@@ -7,6 +7,7 @@ import { Avatar } from './avatar'
 import { BadgeRow } from './badges'
 import { LinkIcon } from './link-icon'
 import { EthMark } from './logo'
+import { GiftShowcase } from './gift-studio'
 import { DEFAULT_PROFILE_CUSTOMIZATION, profileUrl, type Member, type Project } from '@/lib/fixtures'
 import { cdn, srcSet } from '@/lib/img'
 import { cn } from '@/lib/utils'
@@ -588,6 +589,7 @@ function DefaultLayout({ m }: { m: Member }) {
       </div>
       <ProfileHighlights m={m} />
       <ProfileGallery m={m} />
+      <GiftShowcase username={m.username} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section

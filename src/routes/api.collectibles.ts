@@ -18,12 +18,21 @@ const catalog = [
   { id:'cherry-blossom', name:'Cherry Blossom', category:'decoration', slot:'decoration', price:2600, rarity:'Rare', icon:'🌸', gradient:'from-pink-300/30 via-rose-400/15 to-transparent', description:'A delicate blossom profile accent.' },
   { id:'pixel-cat', name:'Pixel Cat', category:'decoration', slot:'decoration', price:3900, rarity:'Epic', icon:'🐈‍⬛', gradient:'from-violet-300/25 via-fuchsia-500/15 to-transparent', description:'A tiny collectible companion.' },
 ] as const
+async function ensureWallet(accountId:string) { await database().prepare('INSERT OR IGNORE INTO eth_arcade_wallets(account_id,balance,updated_at) VALUES(?,10000,?)').bind(accountId,Date.now()).run() }
 async function balance(accountId:string) { const row=await database().prepare('SELECT balance FROM eth_arcade_wallets WHERE account_id=?').bind(accountId).first<{balance:number}>(); return Number(row?.balance ?? 0) }
 export const Route = createFileRoute('/api/collectibles')({ server:{ handlers:{
  GET: async ({request}) => {
   try {
-   const account=await currentAccount(request); if(!account)return json({error:'Sign in to view your collection.'},401)
    const db=database()
+   const username=new URL(request.url).searchParams.get('username')?.trim().replace(/^@/,'').toLowerCase()
+   if(username) {
+    const member=await db.prepare("SELECT a.id FROM accounts a JOIN profiles p ON p.account_id=a.id JOIN eth_profiles ep ON ep.id=p.id WHERE lower(ep.username)=? AND a.account_status='active' AND ep.account_state='active' AND ep.visibility IN ('public','unlisted') LIMIT 1").bind(username).first<{id:string}>()
+    if(!member)return json({error:'Profile not found.'},404)
+    const equipped=await db.prepare('SELECT slot,item_id AS itemId FROM eth_collectible_equipped WHERE account_id=?').bind(member.id).all<Record<string,unknown>>()
+    return json({catalog,equipped:equipped.results??[]})
+   }
+   const account=await currentAccount(request); if(!account)return json({error:'Sign in to view your collection.'},401)
+   await ensureWallet(account.id)
    const [inventory,equipped,gifts,wallet]=await Promise.all([
     db.prepare('SELECT item_id AS itemId,quantity,acquired_at AS acquiredAt FROM eth_collectible_inventory WHERE account_id=? AND quantity>0 ORDER BY acquired_at DESC').bind(account.id).all<Record<string,unknown>>(),
     db.prepare('SELECT slot,item_id AS itemId FROM eth_collectible_equipped WHERE account_id=?').bind(account.id).all<Record<string,unknown>>(),
@@ -38,7 +47,7 @@ export const Route = createFileRoute('/api/collectibles')({ server:{ handlers:{
    if(!originAllowed(request))return json({error:'Invalid request origin.'},403)
    const account=await currentAccount(request); if(!account)return json({error:'Sign in to use collectibles.'},401)
    if(!(await allowRateLimitedAction('collectibles:'+account.id,account.id,30,60*60*1000)))return json({error:'Slow down and try again.'},429)
-   const db=database(), body=await request.json() as Record<string,unknown>, action=String(body.action??''), itemId=String(body.itemId??''), item=catalog.find(entry=>entry.id===itemId), now=Date.now()
+   const db=database(); await ensureWallet(account.id); const body=await request.json() as Record<string,unknown>, action=String(body.action??''), itemId=String(body.itemId??''), item=catalog.find(entry=>entry.id===itemId), now=Date.now()
    if(action==='purchase') {
     if(!item)return json({error:'That collectible does not exist.'},404)
     const debit=await db.prepare('UPDATE eth_arcade_wallets SET balance=balance-?,updated_at=? WHERE account_id=? AND balance>=? RETURNING balance').bind(item.price,now,account.id,item.price).first<{balance:number}>()

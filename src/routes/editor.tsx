@@ -22,20 +22,19 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/editor")({ component: Editor });
 
 const editorGroups = [
-  { label: "IDENTITY", items: [
-    ["identity", "Identity"], ["avatar", "Avatar"], ["banner", "Banner"], ["bio", "About me"], ["status", "Status"], ["skills", "Skills"], ["privacy", "Privacy"],
+  { label: "YOUR PROFILE", items: [
+    ["identity", "Name & identity"], ["avatar", "Profile photo"], ["banner", "Banner"], ["bio", "About me"], ["status", "Status"],
   ] },
-  { label: "DESIGN", items: [
-    ["layout", "Layout"], ["accent", "Colors"], ["background", "Background"],
+  { label: "MAKE IT YOURS", items: [
+    ["layout", "Page layout"], ["accent", "Colors"], ["background", "Background"],
   ] },
-  { label: "CONTENT", items: [
-    ["links", "Social links"], ["projects", "Projects"], ["gallery", "Gallery"], ["community", "Community"], ["usernames", "Username slots"],
+  { label: "YOUR CONTENT", items: [
+    ["links", "Social links"], ["projects", "Projects"], ["gallery", "Photo gallery"],
   ] },
-  { label: "EXPERIENCE", items: [
-    ["music", "Music"], ["sounds", "Sound design"], ["cursor", "Cursor"], ["effects", "Visual effects"], ["animation", "Animation"],
-  ] },
-  { label: "TOOLS", items: [
-    ["preview", "Preview"], ["backup", "Backup & tools"],
+  { label: "MORE SETTINGS", items: [
+    ["skills", "Skills & interests"], ["privacy", "Privacy"], ["community", "Community widget"], ["usernames", "Extra usernames"],
+    ["music", "Profile music"], ["sounds", "Sounds"], ["cursor", "Cursor"], ["effects", "Effects"], ["animation", "Entrance animation"],
+    ["preview", "Preview"], ["backup", "Backups"],
   ] },
 ] as const;
 type EditorCategory = (typeof editorGroups)[number]["items"][number][0];
@@ -233,6 +232,7 @@ function Editor() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
+  const [showMoreSections, setShowMoreSections] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewWidth, setPreviewWidth] = useState(760);
   const [previewReplayKey, setPreviewReplayKey] = useState(0);
@@ -598,11 +598,11 @@ function Editor() {
           <div className="grid min-h-[680px] lg:grid-cols-[12rem_minmax(0,1fr)]">
             <nav aria-label="Profile editor categories" className="border-b border-border bg-black/[0.12] p-2 lg:border-b-0 lg:border-r">
               <div className="mb-3 px-2 pt-2">
-                <p className="text-[10px] font-semibold tracking-[0.18em] text-text-3">WORKSPACE</p>
-                <p className="mt-1 text-xs text-text-2">20 editor categories</p>
+                <p className="text-[10px] font-semibold tracking-[0.18em] text-text-3">PROFILE EDITOR</p>
+                <p className="mt-1 text-xs text-text-2">Start with the basics. More tools are below.</p>
               </div>
               <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-                {editorGroups.map((group) => (
+                {editorGroups.filter((group) => showMoreSections || group.label !== "MORE SETTINGS").map((group) => (
                   <div key={group.label} className="shrink-0 lg:mb-3">
                     <p className="hidden px-2 pb-1.5 pt-2 text-[9px] font-semibold tracking-[0.16em] text-text-3 lg:block">{group.label}</p>
                     <div className="flex gap-1 lg:flex-col">
@@ -617,6 +617,9 @@ function Editor() {
                   </div>
                 ))}
               </div>
+              <button type="button" onClick={() => setShowMoreSections((value) => !value)} aria-expanded={showMoreSections} className="mt-2 flex min-h-9 w-full items-center justify-between rounded-md border border-border px-2.5 text-left text-[11px] text-text-2 transition hover:bg-white/[0.04]">
+                <span>{showMoreSections ? "Hide extra settings" : "More settings"}</span><span aria-hidden="true">{showMoreSections ? "−" : "+"}</span>
+              </button>
               <div className="mt-3 hidden rounded-lg border border-border/70 p-2.5 lg:block">
                 <p className="text-[10px] font-medium text-text-2">Quick status</p>
                 <p className="mt-1 text-[10px] leading-relaxed text-text-3">{dirty ? "Your edits are local until you publish." : "Your profile is up to date."}</p>
@@ -630,18 +633,9 @@ function Editor() {
                 <TextField label="Display name" value={draft.displayName} onChange={(value) => set("displayName", value.slice(0, 40))} />
                 <TextField label="Profile title" value={draft.title ?? ""} onChange={(value) => set("title", value || undefined)} />
                 <div className="flex flex-wrap gap-2">
-                  <ToolButton label="Copy profile URL" onClick={() => void copyValue("https://ethereums.me/" + draft.username)} />
-                  <ToolButton label="Copy identity" onClick={() => void copyValue(draft.displayName + " (@" + draft.username + ")")} />
-                  <ToolButton label="Copy username" onClick={() => void copyValue(draft.username)} />
-                  <ToolButton label="Copy display name" onClick={() => void copyValue(draft.displayName)} />
-                  <ToolButton label="Copy profile title" onClick={() => void copyValue(draft.title ?? "")} />
-                  <ToolButton label="Trim display name" onClick={() => set("displayName", draft.displayName.trim().replace(/\s+/g, " "))} />
-                  <ToolButton label="Title Case name" onClick={() => set("displayName", draft.displayName.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))} />
-                  <ToolButton label="lowercase name" onClick={() => set("displayName", draft.displayName.toLowerCase())} />
-                  <ToolButton label="UPPERCASE name" onClick={() => set("displayName", draft.displayName.toUpperCase())} />
-                  <ToolButton label="Use username as name" onClick={() => set("displayName", draft.username)} />
-                  <ToolButton label="Clear profile title" onClick={() => set("title", undefined)} />
-                  <ToolButton label="Slug preview" onClick={() => void copyValue(draft.username.toLowerCase().replace(/[^a-z0-9_]/g, ""))} /><ToolButton label="Generate username from name" onClick={() => set("username",draft.displayName.toLowerCase().trim().replace(/[^a-z0-9_]+/g,"_").replace(/^_+|_+$/g,"").slice(0,20)||draft.username)} /><ToolButton label="Trim profile title" onClick={() => set("title",draft.title?.trim()||undefined)} /><ToolButton label="Title Case title" onClick={() => set("title",draft.title?.toLowerCase().replace(/\b[a-z]/g,(letter)=>letter.toUpperCase())||undefined)} /><ToolButton label="UPPERCASE title" onClick={() => set("title",draft.title?.toUpperCase()||undefined)} /><ToolButton label="lowercase title" onClick={() => set("title",draft.title?.toLowerCase()||undefined)} /><ToolButton label="Copy @handle" onClick={() => void copyValue("@"+draft.username)} />
+                  <ToolButton label="Make username from my name" onClick={() => set("username", draft.displayName.toLowerCase().trim().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20) || draft.username)} />
+                  <ToolButton label="Clean up display name" onClick={() => set("displayName", draft.displayName.trim().replace(/\s+/g, " "))} />
+                  <ToolButton label="Remove profile title" onClick={() => set("title", undefined)} />
                 </div>
               </EditorPanel>}
 
@@ -692,6 +686,16 @@ function Editor() {
 
               {activeCategory === "bio" && <EditorPanel title="About me" description="Write a short introduction. Keep it readable and make it sound like you.">
                 <label className="block"><textarea value={draft.bio} onChange={(event) => set("bio", event.target.value.slice(0, 280))} rows={8} maxLength={280} placeholder="A little about yourself…" className="w-full resize-y rounded-lg border border-border bg-background/60 px-3 py-3 text-sm leading-relaxed outline-none focus:border-white/20" /><span className="mt-1 flex justify-between font-mono text-[10px] text-text-3"><span>{draft.bio.trim() ? draft.bio.trim().split(/\s+/).length + " words" : "Start writing"}</span><span>{draft.bio.length}/280</span></span></label>
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <p className="text-xs font-medium text-foreground">Need a starting point?</p>
+                  <p className="text-[10px] text-text-3">Choose an idea to add to your bio, then make it sound like you.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <ToolButton label="Creator" onClick={() => set("bio", "I make things, share ideas, and enjoy bringing creative projects to life.")} />
+                    <ToolButton label="Developer" onClick={() => set("bio", "I build things for the web and love learning how technology works.")} />
+                    <ToolButton label="Gamer" onClick={() => set("bio", "Usually gaming, discovering new music, or hanging out with friends.")} />
+                    <ToolButton label="Simple intro" onClick={() => set("bio", "Hey, I'm " + draft.displayName + ". Welcome to my corner of ETH.")} />
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   <ToolButton label="Trim spaces" onClick={() => set("bio", draft.bio.trim().replace(/[ \t]+/g, " "))} />
                   <ToolButton label="Remove line breaks" onClick={() => set("bio", draft.bio.replace(/\s*\n\s*/g, " "))} />
@@ -800,6 +804,19 @@ function Editor() {
 
               {activeCategory === "accent" && <EditorPanel title="Color system" description="Set the accent that carries through interactive details on your profile.">
                 <div className="flex items-center gap-3 rounded-lg border border-border p-3"><input type="color" aria-label="Custom accent color" value={draft.accent} onChange={(event) => set("accent", event.target.value)} className="size-12 cursor-pointer rounded-lg border-0 bg-transparent" /><div><p className="text-xs font-medium text-foreground">Custom accent</p><p className="mt-1 font-mono text-xs text-text-3">{draft.accent.toUpperCase()}</p></div></div>
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <div><p className="text-xs font-medium text-foreground">Quick style presets</p><p className="mt-1 text-[10px] text-text-3">Pick a look. You can fine-tune the color any time.</p></div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {[
+                      ["Ice", "#94A6F4", "#FFFFFF"],
+                      ["Midnight", "#758DEB", "#94A6F4"],
+                      ["Rose", "#E69AAE", "#E69AAE"],
+                      ["Mint", "#7FD1B9", "#7FD1B9"],
+                      ["Gold", "#E8B86B", "#E8B86B"],
+                      ["Lilac", "#D79BE8", "#D79BE8"],
+                    ].map(([name, color, glow]) => <button key={name} type="button" aria-pressed={draft.accent.toLowerCase() === color.toLowerCase()} onClick={() => { set("accent", color); updateCustomization({ effectColor: glow }); }} className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition", draft.accent.toLowerCase() === color.toLowerCase() ? "border-foreground bg-white/[0.07]" : "border-border hover:bg-white/[0.04]")}><span className="size-4 rounded-full border border-white/20" style={{ background: color }} /><span>{name}</span></button>)}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-2 rounded-lg border border-border p-3"><div><p className="text-[10px] text-text-3">Contrast on black</p><p className="mt-1 font-mono text-sm text-foreground">{contrastRatio(draft.accent,"#000000").toFixed(2)}:1</p><p className="text-[10px] text-text-3">{contrastRatio(draft.accent,"#000000")>=4.5?"WCAG AA text pass":contrastRatio(draft.accent,"#000000")>=3?"Large text only":"Low contrast"}</p></div><div><p className="text-[10px] text-text-3">Contrast on white</p><p className="mt-1 font-mono text-sm text-foreground">{contrastRatio(draft.accent,"#FFFFFF").toFixed(2)}:1</p><p className="text-[10px] text-text-3">{contrastRatio(draft.accent,"#FFFFFF")>=4.5?"WCAG AA text pass":contrastRatio(draft.accent,"#FFFFFF")>=3?"Large text only":"Low contrast"}</p></div></div>
                 <div className="grid grid-cols-4 gap-2">{[["Ice","#94A6F4"],["Slate","#758DEB"],["Mint","#7FD1B9"],["Gold","#E8B86B"],["Lilac","#D79BE8"],["Silver","#A0A2A9"],["Rose","#E69AAE"],["Cyan","#75C9DE"],["Lime","#A9CF82"],["White","#F2F2F2"],["Red","#D87979"],["Violet","#9C83E8"],["Amber","#D99A54"],["Sky","#65A9E8"],["Coral","#E58D7D"],["Mono","#D0D0D0"]].map(([name,color]) => <button key={name} type="button" onClick={() => set("accent",color)} className={cn("flex items-center gap-2 rounded-md border px-2 py-2 text-[10px]",draft.accent.toLowerCase() === color.toLowerCase() ? "border-foreground bg-white/[0.06]" : "border-border")}><span className="size-3 rounded-full" style={{background:color}} />{name}</button>)}</div>
                 <div className="flex flex-wrap gap-2">

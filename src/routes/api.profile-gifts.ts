@@ -28,12 +28,13 @@ GET:async({request})=>{try{
  }
  const account=await currentAccount(request);if(!account)return json({error:'Sign in to view gifts'},401)
  await wallet(account.id)
- const [inventory,inbox,balance]=await Promise.all([
+ const [inventory,collection,inbox,balance]=await Promise.all([
  database.prepare("SELECT id,gift_id AS giftId,serial_number AS serialNumber,created_at AS createdAt FROM eth_profile_gifts WHERE owner_id=? AND status='inventory' ORDER BY created_at DESC").bind(account.id).all<Record<string,unknown>>(),
+ database.prepare("SELECT id,gift_id AS giftId,serial_number AS serialNumber,created_at AS createdAt,is_showcased AS isShowcased,showcase_order AS showcaseOrder FROM eth_profile_gifts WHERE owner_id=? AND status='received' AND opened_at IS NOT NULL ORDER BY received_at DESC LIMIT 100").bind(account.id).all<Record<string,unknown>>(),
  database.prepare("SELECT id,gift_id AS giftId,message,serial_number AS serialNumber,created_at AS createdAt,sender_id AS senderId FROM eth_profile_gifts WHERE recipient_id=? AND status='sent' ORDER BY sent_at DESC LIMIT 50").bind(account.id).all<Record<string,unknown>>(),
  database.prepare('SELECT balance FROM eth_arcade_wallets WHERE account_id=?').bind(account.id).first<{balance:number}>()
  ])
- return json({catalog:gifts,inventory:inventory.results??[],inbox:inbox.results??[],balance:Number(balance?.balance??0)})
+ return json({catalog:gifts,inventory:inventory.results??[],collection:collection.results??[],inbox:inbox.results??[],balance:Number(balance?.balance??0)})
 }catch(error){console.error('Gift load failed',error);return json({error:'Could not load gifts'},500)}},
 POST:async({request})=>{try{
  if(!originAllowed(request))return json({error:'Invalid request origin'},403)

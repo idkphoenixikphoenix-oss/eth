@@ -47,8 +47,11 @@ async function postPresence(payload) {
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(10000),
       })
-      if (!response.ok) throw new Error(`Presence ingest failed (${response.status})`)
-      return
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 300)
+        throw new Error(`Presence ingest failed (${response.status}): ${detail}`)
+      }
+      return await response.json().catch(() => ({}))
     } catch (error) {
       lastError = error
       if (attempt < 2) await sleep(500 * (2 ** attempt))
@@ -60,7 +63,7 @@ async function postPresence(payload) {
 async function ingest(presence) {
   const user = presence.user
   if (!user?.id || !user.username) return
-  await postPresence({
+  return await postPresence({
     guildId,
     user: {
       id: user.id,
@@ -130,14 +133,63 @@ async function connect() {
         console.info('Discord Gateway session resumed')
       }
       if (packet.t === 'GUILD_CREATE' && packet.d.id === guildId) {
-        for (const presence of packet.d.presences ?? []) {
-          try { await ingest(presence) }
-          catch (error) { console.error('Initial presence delivery failed:', error) }
+        const initialPresences = packet.d.presences ?? []
+        console.info(`Configured guild received; initial presences: ${initialPresences.length}. Requesting full member presence snapshot.`)
+        for (const presence of initialPresences) {
+          try {
+            const result = await ingest(presence)
+            if (result?.linkedProfilesUpdated) console.info(`Initial presence matched ${result.linkedProfilesUpdated} linked ETH profile(s).`)
+          } catch (error) {
+            console.error('Initial presence delivery failed:', error)
+          }
         }
+        socket.send(JSON.stringify({
+          op: 8,
+          d: {
+            guild_id: guildId,
+            query: '',
+            limit: 0,
+            presences: true,
+            nonce: `eth-presence-${Date.now()}`,
+          },
+        }))
+        console.info('Requested Discord guild member chunks with presence data.')
+      }
+      if (packet.t === 'GUILD_MEMBERS_CHUNK' && packet.d.guild_id === guildId) {
+        const members = packet.d.members ?? []
+        const presences = packet.d.presences ?? []
+        const presentIds = new Set(presences.map((presence) => presence.user?.id).filter(Boolean))
+        let matchedProfiles = 0
+        let delivered = 0
+        for (const presence of presences) {
+          try {
+            const result = await ingest(presence)
+            delivered += 1
+            matchedProfiles += Number(result?.linkedProfilesUpdated ?? 0)
+          } catch (error) {
+            console.error('Chunk presence delivery failed:', error)
+          }
+        }
+        for (const member of members) {
+          const user = member.user
+          if (!user?.id || presentIds.has(user.id)) continue
+          try {
+            const result = await ingest({ user, status: 'offline', activities: [] })
+            delivered += 1
+            matchedProfiles += Number(result?.linkedProfilesUpdated ?? 0)
+          } catch (error) {
+            console.error('Offline member presence delivery failed:', error)
+          }
+        }
+        console.info(`Presence snapshot chunk ${packet.d.chunk_index + 1}/${packet.d.chunk_count}: ${members.length} members, ${presences.length} active presences, ${delivered} updates delivered, ${matchedProfiles} linked ETH profile matches.`)
       }
       if (packet.t === 'PRESENCE_UPDATE' && packet.d.guild_id === guildId) {
-        try { await ingest(packet.d) }
-        catch (error) { console.error('Presence event delivery failed:', error) }
+        try {
+          const result = await ingest(packet.d)
+          if (result?.linkedProfilesUpdated) console.info(`Live presence update matched ${result.linkedProfilesUpdated} linked ETH profile(s).`)
+        } catch (error) {
+          console.error('Presence event delivery failed:', error)
+        }
       }
     } catch (error) {
       console.error('Gateway event processing failed:', error)

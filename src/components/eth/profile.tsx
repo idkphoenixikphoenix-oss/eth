@@ -590,7 +590,6 @@ function DefaultLayout({ m }: { m: Member }) {
       <ProfileHighlights m={m} />
       <ProfileGallery m={m} />
       <GiftShowcase username={m.username} />
-      <GiftShowcase username={m.username} />
       {m.customization?.showProjects !== false && m.projects.length > 0 && (
         <div className="mt-8">
           <Section

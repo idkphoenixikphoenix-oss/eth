@@ -158,11 +158,28 @@ function ShareButton({ m }: { m: Member }) {
 }
 
 function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left' }) {
+  const [collectibles, setCollectibles] = useState<Array<{ slot: string; itemId: string; name: string; icon: string; rarity: string; gradient: string }>>([])
+  useEffect(() => {
+    let active = true
+    fetch('/api/collectibles?username=' + encodeURIComponent(m.username), { cache: 'no-store' })
+      .then(async response => response.ok ? await response.json() as { equipped?: Array<{ slot: string; itemId: string }>; catalog?: Array<{ id: string; name: string; icon: string; rarity: string; gradient: string }> } : null)
+      .then(data => {
+        if (!active || !data) return
+        const catalog = new Map((data.catalog ?? []).map(item => [item.id, item]))
+        setCollectibles((data.equipped ?? []).flatMap(entry => { const item = catalog.get(entry.itemId); return item ? [{ slot: entry.slot, itemId: entry.itemId, name: item.name, icon: item.icon, rarity: item.rarity, gradient: item.gradient }] : [] }))
+      }).catch(() => undefined)
+    return () => { active = false }
+  }, [m.username])
   const center = align === 'center'
   return (
     <div className={cn('flex flex-col', center ? 'items-center text-center' : 'items-start text-left')}>
-      <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="xl" ring shape={m.customization?.avatarShape} fit={m.customization?.avatarFit} zoom={m.customization?.avatarZoom} border={m.customization?.avatarBorder} glow={m.customization?.avatarGlow} />
+      <div className="relative">
+        <Avatar name={m.displayName} accent={m.accent} url={m.avatarUrl || m.discord?.avatarUrl} size="xl" ring shape={m.customization?.avatarShape} fit={m.customization?.avatarFit} zoom={m.customization?.avatarZoom} border={m.customization?.avatarBorder} glow={m.customization?.avatarGlow} />
+        {collectibles.find(item => item.slot === 'frame') && <span aria-label={collectibles.find(item => item.slot === 'frame')?.name} className="pointer-events-none absolute -inset-1 rounded-full border-2 border-amber-200/70 shadow-[0_0_22px_rgba(251,191,36,.28)]" />}
+      </div>
       <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">{m.displayName}</h1>
+      {collectibles.find(item => item.slot === 'nameplate') && <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-violet-200/20 bg-gradient-to-r from-violet-300/15 to-fuchsia-300/10 px-3 py-1 text-[10px] text-violet-100/80"><span>{collectibles.find(item => item.slot === 'nameplate')?.icon}</span>{collectibles.find(item => item.slot === 'nameplate')?.name}</span>}
+      {collectibles.find(item => item.slot === 'decoration') && <span className="mt-2 text-sm" aria-label="Profile decoration">{collectibles.find(item => item.slot === 'decoration')?.icon}</span>}
       <p className="mt-0.5 font-mono text-xs text-text-3">@{m.username}</p>
       {m.usernameSlots && m.usernameSlots.length > 0 && <p className={cn("mt-1.5 max-w-full text-xs leading-relaxed text-text-3", center && "text-center")} aria-label="Additional usernames"><span className="mr-1">also</span>{m.usernameSlots.map((slot, index) => <span key={slot.id}>{index > 0 && <span className="text-text-3">, </span>}<Link to="/$username" params={{ username: slot.username }} className="font-mono text-text-2 transition-colors hover:text-foreground hover:underline underline-offset-4">@{slot.username}</Link></span>)}</p>}
       {m.discord && <div className={cn('mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text-3', center && 'justify-center')}>

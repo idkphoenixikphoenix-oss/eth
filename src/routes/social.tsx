@@ -246,6 +246,7 @@ function SocialPage() {
   return (
     <main className="min-h-svh bg-[#050505] text-white">
       <SiteHeader />
+      <div className="mx-auto flex max-w-6xl justify-end px-5 pt-3"><Link to="/collectibles" className="inline-flex items-center gap-2 rounded-full border border-violet-200/20 bg-violet-200/[.06] px-3.5 py-2 text-[11px] text-violet-100/80 transition hover:border-violet-200/40 hover:bg-violet-200/[.1]"><Sparkles className="size-3.5"/> Collectibles & gifts <ArrowUpRight className="size-3"/></Link></div>
       <div className="mx-auto grid w-full max-w-[1440px] gap-6 px-4 pb-16 pt-7 sm:px-6 lg:grid-cols-[220px_minmax(0,1fr)_320px] lg:px-8">
         <aside className="hidden lg:block">
           <div className="sticky top-20 space-y-5">

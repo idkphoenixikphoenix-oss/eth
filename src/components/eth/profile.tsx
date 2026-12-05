@@ -157,7 +157,7 @@ function ShareButton({ m }: { m: Member }) {
   )
 }
 
-function Identity({ m, align = 'center' }: { m: Member; align?: 'center' }) {
+function Identity({ m, align = 'center' }: { m: Member; align?: 'center' | 'left' }) {
   const [collectibles, setCollectibles] = useState<Array<{ slot: string; itemId: string; name: string; icon: string; rarity: string; gradient: string }>>([])
   useEffect(() => {
     let active = true

@@ -63,7 +63,7 @@ async function postPresence(payload) {
 async function ingest(presence) {
   const user = presence.user
   if (!user?.id || !user.username) return
-  return await postPresence({
+  return postPresence({
     guildId,
     user: {
       id: user.id,

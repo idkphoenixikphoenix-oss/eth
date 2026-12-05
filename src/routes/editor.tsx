@@ -22,20 +22,19 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/editor")({ component: Editor });
 
 const editorGroups = [
-  { label: "IDENTITY", items: [
-    ["identity", "Identity"], ["avatar", "Avatar"], ["banner", "Banner"], ["bio", "About me"], ["status", "Status"], ["skills", "Skills"], ["privacy", "Privacy"],
+  { label: "YOUR PROFILE", items: [
+    ["identity", "Name & identity"], ["avatar", "Profile photo"], ["banner", "Banner"], ["bio", "About me"], ["status", "Status"],
   ] },
-  { label: "DESIGN", items: [
-    ["layout", "Layout"], ["accent", "Colors"], ["background", "Background"],
+  { label: "MAKE IT YOURS", items: [
+    ["layout", "Page layout"], ["accent", "Colors"], ["background", "Background"],
   ] },
-  { label: "CONTENT", items: [
-    ["links", "Social links"], ["projects", "Projects"], ["gallery", "Gallery"], ["community", "Community"], ["usernames", "Username slots"],
+  { label: "YOUR CONTENT", items: [
+    ["links", "Social links"], ["projects", "Projects"], ["gallery", "Photo gallery"],
   ] },
-  { label: "EXPERIENCE", items: [
-    ["music", "Music"], ["sounds", "Sound design"], ["cursor", "Cursor"], ["effects", "Visual effects"], ["animation", "Animation"],
-  ] },
-  { label: "TOOLS", items: [
-    ["preview", "Preview"], ["backup", "Backup & tools"],
+  { label: "MORE SETTINGS", items: [
+    ["skills", "Skills & interests"], ["privacy", "Privacy"], ["community", "Community widget"], ["usernames", "Extra usernames"],
+    ["music", "Profile music"], ["sounds", "Sounds"], ["cursor", "Cursor"], ["effects", "Effects"], ["animation", "Entrance animation"],
+    ["preview", "Preview"], ["backup", "Backups"],
   ] },
 ] as const;
 type EditorCategory = (typeof editorGroups)[number]["items"][number][0];
@@ -233,6 +232,7 @@ function Editor() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [draft, setDraft] = useState<Member | null>(null);
   const [activeCategory, setActiveCategory] = useState<EditorCategory>("identity");
+  const [showMoreSections, setShowMoreSections] = useState(false);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewWidth, setPreviewWidth] = useState(760);
   const [previewReplayKey, setPreviewReplayKey] = useState(0);
@@ -598,11 +598,11 @@ function Editor() {
           <div className="grid min-h-[680px] lg:grid-cols-[12rem_minmax(0,1fr)]">
             <nav aria-label="Profile editor categories" className="border-b border-border bg-black/[0.12] p-2 lg:border-b-0 lg:border-r">
               <div className="mb-3 px-2 pt-2">
-                <p className="text-[10px] font-semibold tracking-[0.18em] text-text-3">WORKSPACE</p>
-                <p className="mt-1 text-xs text-text-2">20 editor categories</p>
+                <p className="text-[10px] font-semibold tracking-[0.18em] text-text-3">PROFILE EDITOR</p>
+                <p className="mt-1 text-xs text-text-2">Start with the basics. More tools are below.</p>
               </div>
               <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-                {editorGroups.map((group) => (
+                {editorGroups.filter((group) => showMoreSections || group.label !== "MORE SETTINGS").map((group) => (
                   <div key={group.label} className="shrink-0 lg:mb-3">
                     <p className="hidden px-2 pb-1.5 pt-2 text-[9px] font-semibold tracking-[0.16em] text-text-3 lg:block">{group.label}</p>
                     <div className="flex gap-1 lg:flex-col">
@@ -617,6 +617,9 @@ function Editor() {
                   </div>
                 ))}
               </div>
+              <button type="button" onClick={() => setShowMoreSections((value) => !value)} aria-expanded={showMoreSections} className="mt-2 flex min-h-9 w-full items-center justify-between rounded-md border border-border px-2.5 text-left text-[11px] text-text-2 transition hover:bg-white/[0.04]">
+                <span>{showMoreSections ? "Hide extra settings" : "More settings"}</span><span aria-hidden="true">{showMoreSections ? "−" : "+"}</span>
+              </button>
               <div className="mt-3 hidden rounded-lg border border-border/70 p-2.5 lg:block">
                 <p className="text-[10px] font-medium text-text-2">Quick status</p>
                 <p className="mt-1 text-[10px] leading-relaxed text-text-3">{dirty ? "Your edits are local until you publish." : "Your profile is up to date."}</p>
@@ -630,18 +633,9 @@ function Editor() {
                 <TextField label="Display name" value={draft.displayName} onChange={(value) => set("displayName", value.slice(0, 40))} />
                 <TextField label="Profile title" value={draft.title ?? ""} onChange={(value) => set("title", value || undefined)} />
                 <div className="flex flex-wrap gap-2">
-                  <ToolButton label="Copy profile URL" onClick={() => void copyValue("https://ethereums.me/" + draft.username)} />
-                  <ToolButton label="Copy identity" onClick={() => void copyValue(draft.displayName + " (@" + draft.username + ")")} />
-                  <ToolButton label="Copy username" onClick={() => void copyValue(draft.username)} />
-                  <ToolButton label="Copy display name" onClick={() => void copyValue(draft.displayName)} />
-                  <ToolButton label="Copy profile title" onClick={() => void copyValue(draft.title ?? "")} />
-                  <ToolButton label="Trim display name" onClick={() => set("displayName", draft.displayName.trim().replace(/\s+/g, " "))} />
-                  <ToolButton label="Title Case name" onClick={() => set("displayName", draft.displayName.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))} />
-                  <ToolButton label="lowercase name" onClick={() => set("displayName", draft.displayName.toLowerCase())} />
-                  <ToolButton label="UPPERCASE name" onClick={() => set("displayName", draft.displayName.toUpperCase())} />
-                  <ToolButton label="Use username as name" onClick={() => set("displayName", draft.username)} />
-                  <ToolButton label="Clear profile title" onClick={() => set("title", undefined)} />
-                  <ToolButton label="Slug preview" onClick={() => void copyValue(draft.username.toLowerCase().replace(/[^a-z0-9_]/g, ""))} /><ToolButton label="Generate username from name" onClick={() => set("username",draft.displayName.toLowerCase().trim().replace(/[^a-z0-9_]+/g,"_").replace(/^_+|_+$/g,"").slice(0,20)||draft.username)} /><ToolButton label="Trim profile title" onClick={() => set("title",draft.title?.trim()||undefined)} /><ToolButton label="Title Case title" onClick={() => set("title",draft.title?.toLowerCase().replace(/\b[a-z]/g,(letter)=>letter.toUpperCase())||undefined)} /><ToolButton label="UPPERCASE title" onClick={() => set("title",draft.title?.toUpperCase()||undefined)} /><ToolButton label="lowercase title" onClick={() => set("title",draft.title?.toLowerCase()||undefined)} /><ToolButton label="Copy @handle" onClick={() => void copyValue("@"+draft.username)} />
+                  <ToolButton label="Make username from my name" onClick={() => set("username", draft.displayName.toLowerCase().trim().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20) || draft.username)} />
+                  <ToolButton label="Clean up display name" onClick={() => set("displayName", draft.displayName.trim().replace(/\s+/g, " "))} />
+                  <ToolButton label="Remove profile title" onClick={() => set("title", undefined)} />
                 </div>
               </EditorPanel>}
 

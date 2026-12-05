@@ -4,7 +4,7 @@ import { currentAccount, allowRateLimitedAction } from '@/lib/server/auth'
 import { json, originAllowed } from '@/lib/server/discord-admin'
 
 type Stmt={bind(...v:unknown[]):Stmt;first<T>():Promise<T|null>;all<T>():Promise<{results?:T[]}>;run():Promise<unknown>}
-type DB={prepare(q:string):Stmt}
+type DB={prepare(q:string):Stmt;batch(statements:Stmt[]):Promise<unknown[]>}
 const gifts=[
 {id:'starlight',name:'Starlight',emoji:'🌟',price:650,rarity:'Common',description:'A little piece of the night sky.',finish:'from-indigo-300/30 via-blue-500/15 to-slate-950'},
 {id:'pink-heart',name:'Pink Heart',emoji:'💗',price:900,rarity:'Common',description:'A soft heart, sent with love.',finish:'from-pink-300/35 via-rose-500/20 to-fuchsia-950'},

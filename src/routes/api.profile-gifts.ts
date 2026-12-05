@@ -70,7 +70,7 @@ POST:async({request})=>{try{
  }
  if(action==='reorder'){
   const ids=Array.isArray(body.ids)?body.ids.filter((v):v is string=>typeof v==='string').slice(0,36):[]
-  await database().batch(ids.map((giftId,index)=>database.prepare("UPDATE eth_profile_gifts SET showcase_order=? WHERE id=? AND owner_id=? AND status='received'").bind(index,giftId,account.id)))
+  await database.batch(ids.map((giftId,index)=>database.prepare("UPDATE eth_profile_gifts SET showcase_order=? WHERE id=? AND owner_id=? AND status='received'").bind(index,giftId,account.id)))
   return json({ok:true})
  }
  return json({error:'Unknown gift action'},400)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowLeft, Check, Gift, Gem, Package, Send, Shirt, Sparkles, Wallet } from 'lucide-react'
+import { ArrowLeft, Gift, Gem, Package, Send, Shirt, Sparkles, Wallet } from 'lucide-react'
 
 export const Route=createFileRoute('/collectibles')({head:()=>({meta:[{title:'Collectibles · ETH'}]}),component:Collectibles})
 type Item={id:string;name:string;category:string;slot:string;price:number;rarity:string;icon:string;gradient:string;description:string}
@@ -12,14 +12,13 @@ const rarityClass=(rarity:string)=>rarity==='Legendary'?'text-amber-200 border-a
 function Collectibles(){
  const [data,setData]=useState<Data|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(''),[notice,setNotice]=useState(''),[tab,setTab]=useState<'shop'|'wardrobe'|'gifts'>('shop'),[filter,setFilter]=useState('all'),[giftItem,setGiftItem]=useState(''),[username,setUsername]=useState(''),[message,setMessage]=useState('')
  const load=async()=>{const r=await fetch('/api/collectibles',{cache:'no-store'}),d=await r.json() as Data&{error?:string};if(!r.ok)throw new Error(d.error||'Could not load collectibles.');setData(d)}
- useEffect(()=>{let active=true;load().catch(e=>setNotice(e instanceof Error?e.message:'Could not load collectibles.')).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
+ useEffect(()=>{let active=true;Promise.resolve().then(()=>load()).catch(e=>{if(active)setNotice(e instanceof Error?e.message:'Could not load collectibles.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
  const itemMap=useMemo(()=>new Map((data?.catalog??[]).map(item=>[item.id,item])),[data?.catalog])
  const owned=new Map((data?.inventory??[]).map(item=>[item.itemId,item.quantity]))
  const equipped=new Map((data?.equipped??[]).map(item=>[item.slot,item.itemId]))
  const action=async(payload:Record<string,unknown>)=>{const r=await fetch('/api/collectibles',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}),d=await r.json() as {error?:string;balance?:number};if(!r.ok)throw new Error(d.error||'Action failed.');if(typeof d.balance==='number'&&data)setData({...data,balance:d.balance});await load()}
  const run=async(key:string,payload:Record<string,unknown>,success:string)=>{setBusy(key);setNotice('');try{await action(payload);setNotice(success)}catch(e){setNotice(e instanceof Error?e.message:'Something went wrong.')}finally{setBusy('')}}
  const items=(data?.catalog??[]).filter(item=>(filter==='all'||item.category===filter))
- const startGift=(item:Item)=>{setGiftItem(item.id);setTab('gifts');setNotice('')}
  if(loading)return <main className="mx-auto max-w-6xl px-5 py-16 text-sm text-white/40">Loading your collection…</main>
  if(!data)return <main className="mx-auto max-w-6xl px-5 py-16"><p className="text-sm text-white/50">{notice||'Sign in to open your collection.'}</p><Link to="/social" className="mt-4 inline-flex text-xs text-white/60">Back to Social</Link></main>
  return <main className="mx-auto max-w-6xl space-y-8 px-5 py-10 text-white">
